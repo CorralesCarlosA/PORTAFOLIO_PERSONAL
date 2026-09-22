@@ -1,69 +1,119 @@
-import React from 'react';
-import { StyleSheet, Text, View, Image, TouchableOpacity } from 'react-native';
+import React, { useRef, useState} from 'react';
+import { StyleSheet, Text, View, Image, Pressable, Animated, Linking } from 'react-native';
+
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://backend-portafolio-41qp.onrender.com';
 
 export default function ProjectCard({ project, onSelect, onVote }) {
+  const [imageError, setImageError] = useState(false);
+
+  const scale = useRef(new Animated.Value(1)).current;
+
   if (!project) return null;
 
-  const previewImage = project.image_url && project.image_url.trim().length > 0
-    ? project.image_url
-    : project.media && project.media.length > 0 && project.media[0].file_path.startsWith('http')
+  const handleHoverIn = () => {
+    Animated.spring(scale, { toValue: 1.03, useNativeDriver: false }).start();
+  };
+
+  const handleHoverOut = () => {
+    Animated.spring(scale, { toValue: 1, useNativeDriver: false }).start();
+  };
+
+  const rawUrl = project?.image_url ? project.image_url.trim() : '';
+  const previewImage = (!imageError && rawUrl.length > 0)
+    ? rawUrl
+    : (project?.media && project.media.length > 0 && project.media[0].file_path.startsWith('http'))
       ? project.media[0].file_path
-      : project.media && project.media.length > 0
-        ? `${API_URL}${project.media[0].file_path}`
-        : "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=800&q=80";
+      : "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=800&q=80";
 
   return (
-    <View style={styles.projectCard}>
-      <View style={styles.cardImageContainer}>
-        <Image
-          source={{ uri: previewImage }}
-          style={styles.cardImage}
-          resizeMode="cover"
-        />
-        <View style={styles.categoryBadgeOnCard}>
-          <Text style={styles.categoryBadgeText}>{project.category_name || "General"}</Text>
+    <Pressable
+      onHoverIn={handleHoverIn}
+      onHoverOut={handleHoverOut}
+      onPress={() => onSelect && onSelect(project)}
+      style={styles.pressableContainer}
+    >
+      <Animated.View style={[styles.projectCard, { transform: [{ scale }] }]}>
+        <View style={styles.cardImageContainer}>
+          <Image
+            source={{ uri: previewImage }}
+            style={styles.cardImage}
+            resizeMode="cover"
+            onError={() => setImageError(true)}
+          />
+          <View style={styles.categoryBadgeOnCard}>
+            <Text style={styles.categoryBadgeText}>{project.category_name || "General"}</Text>
+          </View>
         </View>
-      </View>
 
-      <View style={styles.cardBody}>
-        <Text style={styles.cardTitle}>{project.title}</Text>
-        <Text style={styles.cardDesc} numberOfLines={3}>
-          {project.description}
-        </Text>
+        <View style={styles.cardBody}>
+          <Text style={styles.cardTitle}>{project.title}</Text>
+          <Text style={styles.cardDesc} numberOfLines={3}>
+            {project.description}
+          </Text>
 
-        <View style={styles.techStackContainer}>
-          {(project.technologies || []).map((t, idx) => (
-            <View key={idx} style={styles.techTag}>
-              <Text style={styles.techName}>{t.name}</Text>
+          {project.impact_statement ? (
+            <View style={styles.impactBox}>
+              <Text style={styles.impactText} numberOfLines={2}>
+                🎯 {project.impact_statement}
+              </Text>
             </View>
-          ))}
+          ) : null}
+
+          <View style={styles.techStackContainer}>
+            {(project.technologies || []).map((t, idx) => (
+              <View key={idx} style={styles.techTag}>
+                <Text style={styles.techName}>{t.name}</Text>
+              </View>
+            ))}
+          </View>
         </View>
-      </View>
+        {/* TRAYECTORIA CV EN COLUMNA IZQUIERDA (GARANTIZADA) */}
 
-      <View style={styles.cardFooter}>
-        <TouchableOpacity
-          style={styles.voteBadge}
-          onPress={() => onVote && onVote(project.id)}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.voteBadgeText}>Votos: {project.votes_count || 0}</Text>
-        </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.detailBtn}
-          onPress={() => onSelect && onSelect(project)}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.detailBtnText}>Ver Detalles</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+        <View style={styles.cardFooter}>
+          <Pressable
+            style={styles.voteBadge}
+            onPress={(e) => {
+              e.stopPropagation && e.stopPropagation();
+              onVote && onVote(project.id);
+            }}
+          >
+            <Text style={styles.voteBadgeText}>Votos: {project.votes_count || 0}</Text>
+          </Pressable>
+
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {project.live_url ? (
+              <Pressable
+                style={[styles.detailBtn, { backgroundColor: '#10b981' }]}
+                onPress={(e) => {
+                  e.stopPropagation && e.stopPropagation();
+                  Linking.openURL(project.live_url);
+                }}
+              >
+                <Text style={styles.detailBtnText}>Visitar</Text>
+              </Pressable>
+            ) : (
+              <View style={[styles.detailBtn, { backgroundColor: '#334155' }]}>
+                <Text style={[styles.detailBtnText, { color: '#94a3b8' }]}>En desarrollo</Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </Animated.View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  pressableContainer: {
+    // Garantiza exactamente 4 por fila sin sobrepasar el contenedor
+    width: '24%',
+    minWidth: 250,
+    maxWidth: 360,
+    marginVertical: 8,
+  },
   projectCard: {
+    width: '100%',
     backgroundColor: '#1e293b',
     borderRadius: 16,
     borderWidth: 1,
@@ -72,6 +122,7 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     justifyContent: 'space-between',
   },
+
   cardImageContainer: {
     height: 170,
     width: '100%',
@@ -112,7 +163,21 @@ const styles = StyleSheet.create({
     color: '#94a3b8',
     fontSize: 13,
     lineHeight: 18,
+    marginBottom: 10,
+  },
+  impactBox: {
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    borderLeftWidth: 3,
+    borderLeftColor: '#10b981',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     marginBottom: 14,
+    borderRadius: 4,
+  },
+  impactText: {
+    color: '#10b981',
+    fontSize: 12,
+    fontWeight: '600',
   },
   techStackContainer: {
     flexDirection: 'row',
@@ -127,9 +192,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 6,
     gap: 4,
-  },
-  techIcon: {
-    fontSize: 12,
   },
   techName: {
     color: '#cbd5e1',

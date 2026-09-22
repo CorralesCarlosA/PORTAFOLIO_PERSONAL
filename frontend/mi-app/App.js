@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import ProjectCard from './ProjectCard';
 import {
   StyleSheet,
   Text,
@@ -10,7 +11,8 @@ import {
   Linking,
   ActivityIndicator,
   Modal,
-  Platform
+  Platform,
+  Animated
 } from 'react-native';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://backend-portafolio-41qp.onrender.com';
@@ -44,6 +46,8 @@ export default function App() {
   const [selectedItem, setSelectedItem] = useState(null); // Proyecto o Idea en modal
   const [loading, setLoading] = useState(true);
 
+  const [hasAnimatedSkills, setHasAnimatedSkills] = useState(false);
+  const [skillProgress] = useState(new Animated.Value(0));
   // Modales
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [adminTab, setAdminTab] = useState('projects'); // 'projects' | 'ideas' | 'profile' | 'categories' | 'messages'
@@ -66,6 +70,10 @@ export default function App() {
   const [editCareerStartYear, setEditCareerStartYear] = useState('2021');
   const [editExperienceYears, setEditExperienceYears] = useState('5');
   const [editSkills, setEditSkills] = useState('');
+  const [editPractices, setEditPractices] = useState('');
+  const [editTrajectory, setEditTrajectory] = useState('');
+  const [editCvUrl, setEditCvUrl] = useState('');
+  const [selectedCvFile, setSelectedCvFile] = useState(null);
   const [editAvatarUrl, setEditAvatarUrl] = useState('');
   const [selectedAvatarFile, setSelectedAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState('');
@@ -76,6 +84,10 @@ export default function App() {
   const [newRepo, setNewRepo] = useState('');
   const [newDoc, setNewDoc] = useState('');
   const [newImageUrl, setNewImageUrl] = useState('');
+  const [newLiveUrl, setNewLiveUrl] = useState('');
+  const [newImpact, setNewImpact] = useState('');
+  const [newArchitecture, setNewArchitecture] = useState('');
+  const [newLessons, setNewLessons] = useState('');
   const [newCatId, setNewCatId] = useState(1);
 
   // Formulario Nueva Idea de Desarrollo (Admin)
@@ -84,6 +96,10 @@ export default function App() {
   const [newIdeaDoc, setNewIdeaDoc] = useState('');
   const [newIdeaRepo, setNewIdeaRepo] = useState('');
   const [newIdeaImageUrl, setNewIdeaImageUrl] = useState('');
+  const [newIdeaLiveUrl, setNewIdeaLiveUrl] = useState('');
+  const [newIdeaImpact, setNewIdeaImpact] = useState('');
+  const [newIdeaArchitecture, setNewIdeaArchitecture] = useState('');
+  const [newIdeaLessons, setNewIdeaLessons] = useState('');
   const [newIdeaCatId, setNewIdeaCatId] = useState(1);
 
   // Estado Edición de Proyecto / Idea Existente
@@ -93,6 +109,10 @@ export default function App() {
   const [editItemRepo, setEditItemRepo] = useState('');
   const [editItemDoc, setEditItemDoc] = useState('');
   const [editItemImageUrl, setEditItemImageUrl] = useState('');
+  const [editItemLiveUrl, setEditItemLiveUrl] = useState('');
+  const [editItemImpact, setEditItemImpact] = useState('');
+  const [editItemArchitecture, setEditItemArchitecture] = useState('');
+  const [editItemLessons, setEditItemLessons] = useState('');
   const [editItemCatId, setEditItemCatId] = useState(1);
   const [editItemIsIdea, setEditItemIsIdea] = useState(false);
 
@@ -120,9 +140,29 @@ export default function App() {
   const [msgText, setMsgText] = useState('');
   const [toastMessage, setToastMessage] = useState('');
 
+  const [loadingProgress] = useState(new Animated.Value(0));
+
   useEffect(() => {
     loadData();
   }, []);
+
+
+  // Función para activar la animación al hacer Scroll hasta la sección
+  const handleScroll = (event) => {
+    if (hasAnimatedSkills) return; // Si ya se animó, no vuelve a ejecutar
+
+    const offsetY = event.nativeEvent.contentOffset.y;
+    // Dispara la animación cuando el usuario baja aproximadamente 300px-400px en la pantalla
+    if (offsetY > 350) {
+      setHasAnimatedSkills(true);
+      Animated.timing(skillProgress, {
+        toValue: 1,
+        duration: 1500,
+        useNativeDriver: false,
+      }).start();
+    }
+  };
+
 
   const loadData = async () => {
     setLoading(true);
@@ -151,6 +191,9 @@ export default function App() {
       setEditCareerStartYear((data.career_start_year || 2021).toString());
       setEditExperienceYears((data.experience_years || 5).toString());
       setEditSkills(data.skills || '');
+      setEditPractices(data.practices || '');
+      setEditTrajectory(data.trajectory || '');
+      setEditCvUrl(data.cv_url || '');
       setEditAvatarUrl(data.avatar_url || '');
       setAvatarPreview(data.avatar_url || '');
     } catch (e) {
@@ -287,7 +330,8 @@ export default function App() {
     try {
       const formData = new FormData();
       formData.append('sender_email', msgEmail);
-      formData.append('message', msgText);
+      // Adjuntamos el nombre del proyecto explícitamente
+      formData.append('message', `[Proyecto: ${selectedItem.title}] - ${msgText}`);
 
       const res = await fetch(`${API_URL}/projects/${selectedItem.id}/message`, { method: 'POST', body: formData });
       if (res.ok) {
@@ -364,10 +408,17 @@ export default function App() {
       formData.append('career_start_year', editCareerStartYear);
       formData.append('experience_years', editExperienceYears);
       formData.append('skills', editSkills);
+      formData.append('practices', editPractices);
+      formData.append('trajectory', editTrajectory);
 
-      if (editAvatarUrl.trim()) {
-        formData.append('avatar_url', editAvatarUrl.trim());
+      // Enviar la URL de CV directamente sin condicionar por .trim()
+      formData.append('cv_url', editCvUrl ? editCvUrl.trim() : '');
+      if (selectedCvFile) {
+        formData.append('cv_file', selectedCvFile);
       }
+
+      // Enviar la URL de Avatar directamente
+      formData.append('avatar_url', editAvatarUrl ? editAvatarUrl.trim() : '');
       if (selectedAvatarFile) {
         formData.append('avatar', selectedAvatarFile);
       }
@@ -403,6 +454,10 @@ export default function App() {
       formData.append('repository_url', newRepo || 'https://github.com/');
       formData.append('problem_document', newDoc);
       formData.append('image_url', newImageUrl || '');
+      formData.append('live_url', newLiveUrl || '');
+      formData.append('impact_statement', newImpact || '');
+      formData.append('architecture_image_url', newArchitecture || '');
+      formData.append('lessons_learned', newLessons || '');
       formData.append('category_id', newCatId);
       formData.append('is_active', 'true');
       formData.append('is_idea', 'false');
@@ -413,7 +468,8 @@ export default function App() {
         body: formData
       });
       if (res.ok) {
-        setNewTitle(''); setNewDesc(''); setNewRepo(''); setNewDoc(''); setNewImageUrl('');
+        setNewTitle(''); setNewDesc(''); setNewRepo(''); setNewDoc(''); setNewImageUrl(''); setNewLiveUrl('');
+        setNewImpact(''); setNewArchitecture(''); setNewLessons('');
         fetchProjects();
         fetchAdminProjects();
         showToast("Proyecto registrado exitosamente");
@@ -422,37 +478,55 @@ export default function App() {
       alert("Error al crear proyecto.");
     }
   };
-
-  // Admin: Crear Idea de Desarrollo
   const handleCreateIdea = async () => {
-    if (!newIdeaTitle || !newIdeaDesc) {
-      alert("Completa el título y la descripción de la idea.");
+    if (!newIdeaTitle.trim() || !newIdeaDesc.trim()) {
+      alert("Por favor completa al menos el título y la descripción de la idea.");
       return;
     }
     try {
       const formData = new FormData();
-      formData.append('title', newIdeaTitle);
-      formData.append('description', newIdeaDesc);
-      formData.append('repository_url', newIdeaRepo || '');
-      formData.append('problem_document', newIdeaDoc);
-      formData.append('image_url', newIdeaImageUrl || '');
-      formData.append('category_id', newIdeaCatId);
+      formData.append('title', newIdeaTitle.trim());
+      formData.append('description', newIdeaDesc.trim());
+      formData.append('repository_url', newIdeaRepo.trim() || '');
+      formData.append('problem_document', newIdeaDoc.trim() || '');
+      formData.append('image_url', newIdeaImageUrl.trim() || '');
+      formData.append('live_url', newIdeaLiveUrl.trim() || '');
+      formData.append('impact_statement', newIdeaImpact.trim() || '');
+      formData.append('architecture_image_url', newIdeaArchitecture.trim() || '');
+      formData.append('lessons_learned', newIdeaLessons.trim() || '');
+      formData.append('category_id', newIdeaCatId || categories[0]?.id || 1);
       formData.append('is_active', 'true');
-      formData.append('is_idea', 'true');
+      formData.append('is_idea', 'true'); // IMPORTANTE: Marca el registro explícitamente como Idea
 
       const res = await fetch(`${API_URL}/admin/projects`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
-        body: formData
+        body: formData,
       });
+
       if (res.ok) {
-        setNewIdeaTitle(''); setNewIdeaDesc(''); setNewIdeaRepo(''); setNewIdeaDoc(''); setNewIdeaImageUrl('');
-        fetchIdeas();
-        fetchAdminProjects();
-        showToast("Idea de desarrollo agregada al laboratorio");
+        // Limpiamos el formulario tras guardar exitosamente
+        setNewIdeaTitle('');
+        setNewIdeaDesc('');
+        setNewIdeaRepo('');
+        setNewIdeaDoc('');
+        setNewIdeaImageUrl('');
+        setNewIdeaLiveUrl('');
+        setNewIdeaImpact('');
+        setNewIdeaArchitecture('');
+        setNewIdeaLessons('');
+
+        // Recargamos datos en tiempo real
+        await fetchIdeas();
+        await fetchAdminProjects();
+        showToast("💡 Nueva idea registrada correctamente en el Laboratorio");
+      } else {
+        const errorData = await res.json();
+        alert(`Error del servidor: ${errorData.detail || 'No se pudo guardar la idea'}`);
       }
     } catch (e) {
-      alert("Error al crear idea.");
+      console.error("Error al crear idea:", e);
+      alert("Error de conexión al intentar guardar la idea.");
     }
   };
 
@@ -464,6 +538,10 @@ export default function App() {
     setEditItemRepo(item.repository_url || '');
     setEditItemDoc(item.problem_document || '');
     setEditItemImageUrl(item.image_url || '');
+    setEditItemLiveUrl(item.live_url || '');
+    setEditItemImpact(item.impact_statement || '');
+    setEditItemArchitecture(item.architecture_image_url || '');
+    setEditItemLessons(item.lessons_learned || '');
     setEditItemCatId(item.category_id || 1);
     setEditItemIsIdea(item.is_idea || false);
   };
@@ -478,6 +556,10 @@ export default function App() {
       formData.append('repository_url', editItemRepo);
       formData.append('problem_document', editItemDoc);
       formData.append('image_url', editItemImageUrl || '');
+      formData.append('live_url', editItemLiveUrl || '');
+      formData.append('impact_statement', editItemImpact || '');
+      formData.append('architecture_image_url', editItemArchitecture || '');
+      formData.append('lessons_learned', editItemLessons || '');
       formData.append('category_id', editItemCatId);
       formData.append('is_active', editingItem.is_active ? 'true' : 'false');
       formData.append('is_idea', editItemIsIdea ? 'true' : 'false');
@@ -600,25 +682,32 @@ export default function App() {
       return { name: s, score: null };
     });
 
+  const getDevIcon = (skillName) => {
+    const name = skillName.toLowerCase().replace(/ /g, '');
+    const map = {
+      'python': 'python/python-original.svg',
+      'fastapi': 'fastapi/fastapi-original.svg',
+      'django': 'django/django-plain.svg',
+      'javascript': 'javascript/javascript-original.svg',
+      'reactnative': 'react/react-original.svg',
+      'react': 'react/react-original.svg',
+      'postgresql': 'postgresql/postgresql-original.svg',
+      'sqlite': 'sqlite/sqlite-original.svg',
+      'docker': 'docker/docker-original.svg',
+      'git': 'git/git-original.svg',
+      'html': 'html5/html5-original.svg',
+      'css': 'css3/css3-original.svg',
+      'apisrest': 'postman/postman-original.svg'
+    };
+    const path = map[name] || 'linux/linux-original.svg';
+    return `https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/${path}`;
+  };
+
   const adminRealProjects = adminProjects.filter(p => !p.is_idea);
   const adminIdeaProjects = adminProjects.filter(p => p.is_idea);
 
   return (
     <View style={styles.container}>
-      {loading ? (
-        <View style={styles.backendLoaderOverlay}>
-          <View style={styles.backendLoaderCard}>
-            <ActivityIndicator size="large" color="#8b5cf6" />
-            <Text style={styles.backendLoaderTitle}>Cargando portfolio</Text>
-            <Text style={styles.backendLoaderSubtitle}>
-              El backend está alojado en Render y puede tardar hasta 40 segundos en responder.
-            </Text>
-            <View style={styles.backendLoaderProgressTrack}>
-              <View style={styles.backendLoaderProgressFill} />
-            </View>
-          </View>
-        </View>
-      ) : null}
 
       {/* NOTIFICACIÓN TOAST LIMPIA */}
       {toastMessage ? (
@@ -659,8 +748,12 @@ export default function App() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}>
+        {/* // <--- CAPTURA EL SCROLL DE FORMA FLUIDA (60 FPS */}
         {/* ========================================================================= */}
         {/* PRIMER DIV GRANDE: CARTELERA DE EXPERIENCIA Y CAPACIDADES TÉCNICAS         */}
         {/* ========================================================================= */}
@@ -676,13 +769,63 @@ export default function App() {
                   resizeMode="cover"
                 />
                 <View style={styles.billboardPosterOverlay}>
-                  <Text style={styles.posterNameText}>{profile?.full_name || "Carlos Andrés Corrales Díaz"}</Text>
-                  <Text style={styles.posterRoleText}>{profile?.headline ? profile.headline.split('|')[0].trim() : "Ingeniero de Sistemas"}</Text>
+                  <Text style={styles.posterNameText}>
+                    {profile?.full_name || "Carlos Andrés Corrales Díaz"}
+                  </Text>
+                  <Text style={styles.posterRoleText}>
+                    {profile?.headline ? profile.headline.split('|')[0].trim() : "Ingeniero de Sistemas"}
+                  </Text>
                   <View style={styles.locationPill}>
-                    <Text style={styles.locationPillText}>{profile?.location || "Quibdó - Chocó - Colombia"}</Text>
+                    <Text style={styles.locationPillText}>
+                      {profile?.location || "Quibdó - Chocó - Colombia"}
+                    </Text>
                   </View>
                 </View>
               </View>
+
+              {/* BOTÓN PARA VER / DESCARGAR CSV DEBAJO DE LA IMAGEN */}
+              <TouchableOpacity
+                style={styles.csvActionButton}
+                onPress={() => {
+                  // Si hay una URL en el perfil la abre; de lo contrario consulta el endpoint del backend
+                  const targetUrl = profile?.cv_url
+                    ? (profile.cv_url.startsWith('http') ? profile.cv_url : `${API_URL}${profile.cv_url}`)
+                    : `${API_URL}/profile/csv`;
+                  Linking.openURL(targetUrl);
+                }}
+                activeOpacity={0.8}
+              >
+                <Image
+                  source={require('./assets/pdf.png')}
+                  style={styles.csvIconImage}
+                  resizeMode="contain"
+                />
+                <Text style={styles.csvActionButtonText}>Ver / Descargar CSV</Text>
+              </TouchableOpacity>
+
+              <View style={styles.trajectoryBox}>
+
+                <Text style={styles.capabilitiesHeader}>Mi Trayectoria Profesional:</Text>
+
+                <Text style={[styles.billboardBioText, { fontSize: 12, lineHeight: 18, marginBottom: 0 }]}>
+
+                  {profile?.trajectory || "Ingeniero de Sistemas enfocado en la construcción de arquitecturas backend escalables, consumo y diseño de APIs RESTful y soluciones de software de alto rendimiento."}
+
+                </Text>
+
+              </View>
+
+              {/* TRAYECTORIA CV EN COLUMNA IZQUIERDA */}
+              {profile?.trajectory ? (
+                <View style={[styles.trajectoryBox, { marginTop: 12 }]}>
+                  <Text style={styles.capabilitiesHeader}>Mi Trayectoria Profesional:</Text>
+                  <Text style={[styles.billboardBioText, { fontSize: 12, lineHeight: 18, marginBottom: 0 }]}>
+                    {(profile?.trajectory && profile.trajectory.trim() !== '')
+                      ? profile.trajectory
+                      : "Ingeniero de Sistemas enfocado en la construcción de arquitecturas backend escalables, consumo y diseño de APIs RESTful y soluciones de software de alto rendimiento."}
+                  </Text>
+                </View>
+              ) : null}
             </View>
 
             {/* COLUMNA 2: EXPERIENCIA, CAPACIDADES Y PROPUESTA DE VALOR */}
@@ -701,6 +844,7 @@ export default function App() {
 
               {/* TARJETA DESTACADA: CONTADOR DE AÑOS DE EXPERIENCIA */}
               <View style={styles.experienceMetricCard}>
+
                 <View style={styles.experienceMetricHeader}>
                   <Text style={styles.experienceNumber}>+{calculatedExperienceYears}</Text>
                   <View style={styles.experienceLabelBox}>
@@ -746,14 +890,38 @@ export default function App() {
                 </View>
               </View>
 
+              {(profile?.trajectory) ? (
+                <View style={styles.trajectoryBox}>
+                  <Text style={styles.capabilitiesHeader}>Mi Trayectoria:</Text>
+                  <Text style={styles.billboardBioText}>{profile.trajectory}</Text>
+                </View>
+              ) : null}
+
               {/* BOTONES DE ACCIÓN DIRECTA */}
               <View style={styles.actionButtonsRow}>
-                {profile?.email ? (
+                {profile?.cv_url ? (
                   <TouchableOpacity
                     style={styles.primaryActionBtn}
+                    onPress={() => {
+                      // Formateamos la URL correctamente
+                      const rawUrl = profile.cv_url.strip ? profile.cv_url.strip() : profile.cv_url;
+                      const targetUrl = rawUrl.startsWith('http')
+                        ? rawUrl
+                        : `${API_URL}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
+
+                      Linking.openURL(targetUrl);
+                    }}
+                  >
+                    <Text style={styles.primaryActionBtnText}>Descargar CV</Text>
+                  </TouchableOpacity>
+                ) : null}
+
+                {profile?.email ? (
+                  <TouchableOpacity
+                    style={profile?.cv_url ? styles.secondaryActionBtn : styles.primaryActionBtn}
                     onPress={() => Linking.openURL(`mailto:${profile.email}`)}
                   >
-                    <Text style={styles.primaryActionBtnText}>Contactar por Correo</Text>
+                    <Text style={profile?.cv_url ? styles.secondaryActionBtnText : styles.primaryActionBtnText}>Contactar por Correo</Text>
                   </TouchableOpacity>
                 ) : null}
 
@@ -780,10 +948,27 @@ export default function App() {
           </View>
         </View>
 
-        {/* ========================================================================= */}
-        {/* SECCIÓN 2: HABILIDADES TÉCNICAS & STACK TECNOLÓGICO                       */}
-        {/* ========================================================================= */}
+
         <View style={styles.skillsSectionContainer}>
+
+          {profile?.practices ? (
+            <View style={{ marginBottom: 32 }}>
+              <View style={styles.sectionTitleRow}>
+                <View>
+                  <Text style={styles.sectionHeading}>Buenas Prácticas & Metodologías</Text>
+                  <Text style={styles.sectionSubheading}>Enfoques y principios que aplico en el desarrollo de software</Text>
+                </View>
+              </View>
+              <View style={styles.skillsChipsWrapper}>
+                {profile.practices.split(',').map((prac, idx) => (
+                  <View key={idx} style={styles.skillChipCard}>
+                    <Text style={styles.skillChipLabel}>✔️ {prac.trim()}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
           <View style={styles.sectionTitleRow}>
             <View>
               <Text style={styles.sectionHeading}>Habilidades Técnicas & Stack de Desarrollo</Text>
@@ -794,107 +979,97 @@ export default function App() {
           </View>
 
           <View style={styles.skillsChipsWrapper}>
-            {skillsList.map((skill, index) => (
-              <View key={index} style={styles.skillChipCard}>
-                <View style={styles.skillChipTopRow}>
-                  <View style={styles.skillChipAccent} />
-                  <Text style={styles.skillChipLabel}>{skill.name}</Text>
-                  {skill.score !== null ? (
-                    <Text style={styles.skillChipScore}>{skill.score}%</Text>
-                  ) : null}
-                </View>
-                {skill.score !== null ? (
+            {skillsList.map((skill, index) => {
+              const targetScore = skill.score !== null && !isNaN(skill.score) ? skill.score : 80;
+
+              return (
+                <View key={index} style={styles.skillChipCard}>
+                  <View style={styles.skillChipTopRow}>
+                    <Image
+                      source={{ uri: getDevIcon(skill.name) }}
+                      style={{ width: 24, height: 24, marginRight: 8 }}
+                    />
+                    <Text style={styles.skillChipLabel}>{skill.name}</Text>
+                    <Text style={styles.skillChipScore}>{targetScore}%</Text>
+                  </View>
+
+                  {/* BARRA CON INTERPOLACIÓN SEGURA */}
                   <View style={styles.skillBarTrack}>
-                    <View style={[
-                      styles.skillBarFill,
-                      {
-                        width: `${skill.score}%`,
-                        backgroundColor: skill.score >= 85
-                          ? '#10b981'
-                          : skill.score >= 70
-                            ? '#38bdf8'
-                            : '#f59e0b'
-                      }
-                    ]} />
-                  </View>
-                ) : null}
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* ========================================================================= */}
-        {/* SECCIÓN 3: IDEAS DE DESARROLLO (LABORATORIO & FEEDBACK COMUNITARIO)       */}
-        {/* ========================================================================= */}
-        <View style={styles.ideasSectionContainer}>
-          <View style={styles.sectionTitleRow}>
-            <View>
-              <View style={styles.labBadge}>
-                <Text style={styles.labBadgeText}>LABORATORIO DE INNOVACIÓN</Text>
-              </View>
-              <Text style={styles.sectionHeading}>Ideas de Desarrollo</Text>
-              <Text style={styles.sectionSubheading}>
-                Iniciativas y arquitecturas en fase de diseño. Apoya las propuestas con tu valoración y deja sugerencias para impulsarlas.
-              </Text>
-            </View>
-          </View>
-
-          {ideas.length === 0 ? (
-            <View style={styles.emptyCardBox}>
-              <Text style={styles.emptyTitleText}>No hay ideas de desarrollo publicadas actualmente</Text>
-              <Text style={styles.emptySubtitleText}>
-                Puedes publicar nuevas ideas desde el Panel de Control.
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.ideasGrid}>
-              {ideas.map((idea) => (
-                <View key={idea.id} style={styles.ideaCard}>
-                  <View style={styles.ideaCardHeader}>
-                    <View style={styles.ideaTypeBadge}>
-                      <Text style={styles.ideaTypeBadgeText}>Idea en Desarrollo</Text>
-                    </View>
-                    <View style={styles.ideaCategoryBadge}>
-                      <Text style={styles.ideaCategoryBadgeText}>{idea.category_name || "Innovación"}</Text>
-                    </View>
-                  </View>
-
-                  <Text style={styles.ideaTitle}>{idea.title}</Text>
-                  <Text style={styles.ideaDesc} numberOfLines={3}>{idea.description}</Text>
-
-                  {idea.problem_document ? (
-                    <View style={styles.ideaVisionBox}>
-                      <Text style={styles.ideaVisionHeading}>Objetivo & Visión Técnica:</Text>
-                      <Text style={styles.ideaVisionText} numberOfLines={2}>{idea.problem_document}</Text>
-                    </View>
-                  ) : null}
-
-                  <View style={styles.ideaCardFooter}>
-                    <TouchableOpacity
-                      style={[styles.voteIdeaBtn, votedItems.includes(idea.id) && styles.voteIdeaBtnVoted]}
-                      onPress={() => handleVote(idea.id)}
-                    >
-                      <Text style={styles.voteIdeaBtnText}>
-                        {votedItems.includes(idea.id) ? 'Valorado' : 'Valorar'} ({idea.votes_count || 0})
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={styles.commentIdeaBtn}
-                      onPress={() => setSelectedItem(idea)}
-                    >
-                      <Text style={styles.commentIdeaBtnText}>
-                        Comentarios ({idea.comments?.length || 0})
-                      </Text>
-                    </TouchableOpacity>
+                    <Animated.View
+                      style={[
+                        styles.skillBarFill,
+                        {
+                          width: skillProgress.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: ['0%', `${targetScore}%`],
+                          }),
+                          backgroundColor: targetScore >= 85
+                            ? '#10b981'
+                            : targetScore >= 70
+                              ? '#38bdf8'
+                              : '#f59e0b'
+                        }
+                      ]}
+                    />
                   </View>
                 </View>
-              ))}
-            </View>
-          )}
-        </View>
+              );
+            })}
 
-        {/* ========================================================================= */}
+          </View>
+        </View>
+        {/* SECCIÓN DESTACADA: STACK Y PLATAFORMA DE DESPLIEGUE */}
+        <View style={styles.portfolioTechFullCard}>
+          <View style={styles.portfolioTechHeader}>
+            <View style={styles.techBadgePill}>
+              <Text style={styles.techBadgePillText}>INFRAESTRUCTURA & DESPLIEGUE EN LA NUBE</Text>
+            </View>
+            <Text style={styles.portfolioTechTitle}>
+              ¿Cómo y dónde está desplegado este portafolio?
+            </Text>
+            <Text style={styles.portfolioTechSubtitle}>
+              Arquitectura desacoplada en producción utilizando plataformas Cloud de alto rendimiento.
+            </Text>
+          </View>
+
+          <View style={styles.portfolioTechGrid}>
+            {/* FRONTEND - VERCEL */}
+            <View style={styles.techSpecBox}>
+              <View style={styles.platformBadge}>
+                <Text style={styles.platformBadgeText}>Alojado en Vercel</Text>
+              </View>
+              <Text style={styles.techSpecCategory}>Frontend Web</Text>
+              <Text style={styles.techSpecMain}>React Native / Expo Web</Text>
+              <Text style={styles.techSpecDesc}>
+                Compilado como Single Page Application (SPA) y desplegado con integración continua (CI/CD) en Vercel para garantizar baja latencia y distribución global por CDN.
+              </Text>
+            </View>
+
+            {/* BACKEND - RENDER */}
+            <View style={styles.techSpecBox}>
+              <View style={styles.platformBadge}>
+                <Text style={styles.platformBadgeText}>Alojado en Render</Text>
+              </View>
+              <Text style={styles.techSpecCategory}>Backend API REST</Text>
+              <Text style={styles.techSpecMain}>Python & FastAPI</Text>
+              <Text style={styles.techSpecDesc}>
+                Servicio web asíncrono ejecutado en un entorno contenedorizado dentro de Render, gestionando autenticación JWT, peticiones CORS y endpoints RESTful.
+              </Text>
+            </View>
+
+            {/* BASE DE DATOS - SUPABASE */}
+            <View style={styles.techSpecBox}>
+              <View style={styles.platformBadge}>
+                <Text style={styles.platformBadgeText}>Base de Datos en Supabase</Text>
+              </View>
+              <Text style={styles.techSpecCategory}>Persistencia Relacional</Text>
+              <Text style={styles.techSpecMain}>PostgreSQL (SQLAlchemy)</Text>
+              <Text style={styles.techSpecDesc}>
+                Base de datos gestionada en la nube con Supabase, administrada mediante el ORM SQLAlchemy para asegurar la integridad de proyectos, votos y mensajes.
+              </Text>
+            </View>
+          </View>
+        </View>
         {/* SECCIÓN 4: PROYECTOS REALIZADOS & CÓDIGO FUENTE                           */}
         {/* ========================================================================= */}
         <View style={styles.projectsSectionContainer}>
@@ -925,6 +1100,7 @@ export default function App() {
             </View>
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryScrollContainer}>
+
               <TouchableOpacity
                 style={[styles.categoryPillBtn, selectedCategory === 0 && styles.categoryPillBtnActive]}
                 onPress={() => setSelectedCategory(0)}
@@ -938,6 +1114,7 @@ export default function App() {
                 const count = projects.filter(p => p.category_id === cat.id).length;
                 const isActive = selectedCategory === cat.id;
                 return (
+
                   <TouchableOpacity
                     key={cat.id}
                     style={[styles.categoryPillBtn, isActive && styles.categoryPillBtnActive]}
@@ -965,55 +1142,84 @@ export default function App() {
           ) : (
             <View style={styles.projectsGrid}>
               {filteredProjects.map((project) => (
-                <View key={project.id} style={styles.projectCard}>
-                  <View style={styles.cardCoverContainer}>
-                    <Image
-                      source={{
-                        uri: project.image_url && project.image_url.trim().length > 0
-                          ? project.image_url
-                          : project.media && project.media.length > 0 && project.media[0].file_path.startsWith('http')
-                            ? project.media[0].file_path
-                            : project.media && project.media.length > 0
-                              ? `${API_URL}${project.media[0].file_path}`
-                              : "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=800&q=80"
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  onSelect={setSelectedItem}
+                  onVote={handleVote}
+                />
+              ))}
+            </View>
+          )}
+        </View>
+
+
+        {/* SECCIÓN IDEAS DE DESARROLLO (A TODO LO LARGO, UNA SOBRE OTRA) */}
+        {/* SECCIÓN IDEAS DE DESARROLLO (PANORÁMICA DE LADO A LADO) */}
+        <View style={styles.ideasSectionContainer}>
+          <View style={styles.sectionTitleRow}>
+            <View style={styles.labBadge}>
+              <Text style={styles.labBadgeText}>LABORATORIO DE INNOVACIÓN</Text>
+            </View>
+            <Text style={styles.sectionHeading}>Ideas de Desarrollo</Text>
+            <Text style={styles.sectionSubheading}>
+              Iniciativas y arquitecturas en fase de diseño. Apoya las propuestas con tu valoración y deja sugerencias.
+            </Text>
+          </View>
+
+          {ideas.length === 0 ? (
+            <View style={styles.emptyCardBox}>
+              <Text style={styles.emptyTitleText}>No hay ideas de desarrollo publicadas actualmente</Text>
+            </View>
+          ) : (
+            <View style={styles.ideasVerticalStack}>
+              {ideas.map((idea) => (
+                <TouchableOpacity
+                  key={idea.id}
+                  style={styles.ideaFullWidthCard}
+                  onPress={() => setSelectedItem(idea)}
+                  activeOpacity={0.88}
+                >
+                  <View style={styles.ideaCardHeader}>
+                    <View style={{ flex: 1, marginRight: 12 }}>
+                      <Text style={styles.ideaTitle}>{idea.title}</Text>
+                      <Text style={styles.ideaCategoryBadgeText}>
+                        Categoría: {idea.category_name || "Innovación"}
+                      </Text>
+                    </View>
+                    <View style={idea.live_url ? [styles.ideaTypeBadge, { backgroundColor: '#059669' }] : styles.ideaTypeBadge}>
+                      <Text style={styles.ideaTypeBadgeText}>
+                        {idea.live_url ? 'Demo Disponible 🚀' : 'En Desarrollo'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.ideaDesc}>{idea.description}</Text>
+
+                  {idea.problem_document ? (
+                    <View style={styles.ideaVisionBox}>
+                      <Text style={styles.ideaVisionHeading}>Objetivo & Visión Técnica:</Text>
+                      <Text style={styles.ideaVisionText} numberOfLines={2}>{idea.problem_document}</Text>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.ideaCardFooter}>
+                    <TouchableOpacity
+                      style={[styles.voteIdeaBtn, votedItems.includes(idea.id) && styles.voteIdeaBtnVoted]}
+                      onPress={(e) => {
+                        e.stopPropagation && e.stopPropagation();
+                        handleVote(idea.id);
                       }}
-                      style={styles.cardCoverImage}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.cardCategoryPill}>
-                      <Text style={styles.cardCategoryPillText}>{project.category_name || "General"}</Text>
+                    >
+                      <Text style={styles.voteIdeaBtnText}>
+                        {votedItems.includes(idea.id) ? 'Valorado' : 'Valorar'} ({idea.votes_count || 0})
+                      </Text>
+                    </TouchableOpacity>
+                    <View style={[styles.commentIdeaBtn, { backgroundColor: '#1e3a5f' }]}>
+                      <Text style={styles.commentIdeaBtnText}>Ver detalles →</Text>
                     </View>
                   </View>
-
-                  <View style={styles.cardBodyContent}>
-                    <Text style={styles.cardTitleText}>{project.title}</Text>
-                    <Text style={styles.cardDescriptionText} numberOfLines={3}>{project.description}</Text>
-
-                    <View style={styles.cardTechWrapper}>
-                      {(project.technologies || []).map((t, idx) => (
-                        <View key={idx} style={styles.cardTechBadge}>
-                          <Text style={styles.cardTechBadgeText}>{t.name}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-
-                  <View style={styles.cardFooterActions}>
-                    <TouchableOpacity
-                      style={styles.voteCardBtn}
-                      onPress={() => handleVote(project.id)}
-                    >
-                      <Text style={styles.voteCardBtnText}>Votos: {project.votes_count || 0}</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={styles.detailCardBtn}
-                      onPress={() => setSelectedItem(project)}
-                    >
-                      <Text style={styles.detailCardBtnText}>Ver Detalles</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
+                </TouchableOpacity>
               ))}
             </View>
           )}
@@ -1095,7 +1301,37 @@ export default function App() {
                   </View>
                 ) : null}
 
+                {selectedItem.architecture_image_url ? (
+                  <View style={{ marginTop: 16 }}>
+                    <Text style={styles.modalContentHeading}>Diagrama de Arquitectura</Text>
+                    <Image
+                      source={{ uri: selectedItem.architecture_image_url.startsWith('http') ? selectedItem.architecture_image_url : `${API_URL}${selectedItem.architecture_image_url}` }}
+                      style={[styles.modalBannerImg, { resizeMode: 'contain', backgroundColor: '#0f172a' }]}
+                    />
+                  </View>
+                ) : null}
+
+                {selectedItem.lessons_learned ? (
+                  <View style={styles.problemDocCard}>
+                    <Text style={styles.problemDocHeading}>Retos y Aprendizaje</Text>
+                    <Text style={styles.problemDocBody}>{selectedItem.lessons_learned}</Text>
+                  </View>
+                ) : null}
+
                 <View style={styles.modalInteractBar}>
+                  {selectedItem.live_url ? (
+                    <TouchableOpacity
+                      style={[styles.repoBtn, { backgroundColor: '#10b981', borderColor: '#059669' }]}
+                      onPress={() => Linking.openURL(selectedItem.live_url)}
+                    >
+                      <Text style={[styles.repoBtnText, { color: '#0f172a' }]}>Visitar Proyecto en Vivo</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={[styles.repoBtn, { backgroundColor: '#334155', borderColor: '#475569' }]}>
+                      <Text style={[styles.repoBtnText, { color: '#94a3b8' }]}>En desarrollo activo</Text>
+                    </View>
+                  )}
+
                   {selectedItem.repository_url ? (
                     <TouchableOpacity
                       style={styles.repoBtn}
@@ -1159,7 +1395,10 @@ export default function App() {
 
                 {/* MENSAJE PRIVADO */}
                 <View style={[styles.commentFormCard, { marginTop: 16 }]}>
-                  <Text style={styles.commentFormTitle}>Contactar Directamente sobre esto</Text>
+                  <Text style={styles.commentFormTitle}>Contactar Directamente sobre este proyecto</Text>
+                  <View style={{ backgroundColor: '#0f172a', padding: 8, borderRadius: 6, marginBottom: 8 }}>
+                    <Text style={{ color: '#38bdf8', fontSize: 12 }}>📌 Proyecto: {selectedItem.title}</Text>
+                  </View>
                   <TextInput
                     placeholder="Tu Correo Electrónico"
                     placeholderTextColor="#64748b"
@@ -1284,22 +1523,36 @@ export default function App() {
                   <ScrollView contentContainerStyle={{ padding: 22 }}>
 
                     {/* ================================================================= */}
-                    {/* TAB: GESTIÓN DE PROYECTOS                                         */}
+                    {/* TAB: GESTIÓN DE PROYECTOS */}
+                    {/* ================================================================= */}
+                    {/* TAB: GESTIÓN DE PROYECTOS REALES                                  */}
                     {/* ================================================================= */}
                     {adminTab === 'projects' && (
                       <View>
-                        {editingItem ? (
+                        {editingItem && !editingItem.is_idea ? (
                           <View style={styles.editCardHighlight}>
-                            <Text style={styles.adminFormHeading}>Editar Proyecto Existente</Text>
+                            <Text style={styles.adminFormHeading}>✏️ Editando Proyecto: {editingItem.title}</Text>
                             <TextInput placeholder="Título del Proyecto" placeholderTextColor="#64748b" value={editItemTitle} onChangeText={setEditItemTitle} style={styles.formInput} />
-                            <TextInput placeholder="Descripción del Proyecto" placeholderTextColor="#64748b" value={editItemDesc} onChangeText={setEditItemDesc} multiline style={[styles.formInput, { height: 70 }]} />
+                            <TextInput placeholder="Descripción" placeholderTextColor="#64748b" value={editItemDesc} onChangeText={setEditItemDesc} multiline style={[styles.formInput, { height: 70 }]} />
                             <TextInput placeholder="URL Repositorio (GitHub)" placeholderTextColor="#64748b" value={editItemRepo} onChangeText={setEditItemRepo} style={styles.formInput} />
-                            <TextInput placeholder="URL de la imagen del proyecto" placeholderTextColor="#64748b" value={editItemImageUrl} onChangeText={setEditItemImageUrl} style={styles.formInput} />
-                            <TextInput placeholder="Análisis del Problema & Solución Técnica" placeholderTextColor="#64748b" value={editItemDoc} onChangeText={setEditItemDoc} multiline style={[styles.formInput, { height: 70 }]} />
+                            <TextInput placeholder="URL Proyecto en Vivo (Live URL)" placeholderTextColor="#64748b" value={editItemLiveUrl} onChangeText={setEditItemLiveUrl} style={styles.formInput} />
+                            <TextInput placeholder="URL Imagen del Proyecto" placeholderTextColor="#64748b" value={editItemImageUrl} onChangeText={setEditItemImageUrl} style={styles.formInput} />
+                            <TextInput placeholder="Análisis del Problema" placeholderTextColor="#64748b" value={editItemDoc} onChangeText={setEditItemDoc} multiline style={[styles.formInput, { height: 70 }]} />
+                            <TextInput placeholder="Diagrama Arquitectura (URL)" placeholderTextColor="#64748b" value={editItemArchitecture} onChangeText={setEditItemArchitecture} style={styles.formInput} />
+                            <TextInput placeholder="Retos y Aprendizaje" placeholderTextColor="#64748b" value={editItemLessons} onChangeText={setEditItemLessons} multiline style={[styles.formInput, { height: 70 }]} />
+
+                            <TouchableOpacity
+                              style={[styles.availabilityCardToggle, { backgroundColor: editItemIsIdea ? '#1e3a5f' : '#059669', marginTop: 8 }]}
+                              onPress={() => setEditItemIsIdea(!editItemIsIdea)}
+                            >
+                              <Text style={{ color: '#ffffff', fontWeight: 'bold', fontSize: 12 }}>
+                                Fase Actual: {editItemIsIdea ? "💡 Idea de Desarrollo" : "🚀 Proyecto Terminado"} (Clic para cambiar)
+                              </Text>
+                            </TouchableOpacity>
 
                             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
                               <TouchableOpacity style={[styles.saveFormBtn, { flex: 1 }]} onPress={handleSaveEdit}>
-                                <Text style={styles.saveFormBtnText}>Guardar Cambios de Edición</Text>
+                                <Text style={styles.saveFormBtnText}>Guardar Cambios</Text>
                               </TouchableOpacity>
                               <TouchableOpacity style={[styles.cancelBtn, { flex: 1 }]} onPress={() => setEditingItem(null)}>
                                 <Text style={styles.cancelBtnText}>Cancelar</Text>
@@ -1308,21 +1561,15 @@ export default function App() {
                           </View>
                         ) : (
                           <View>
-                            <Text style={styles.adminFormHeading}>Publicar Nuevo Proyecto</Text>
+                            <Text style={styles.adminFormHeading}>Publicar Nuevo Proyecto Terminado</Text>
                             <TextInput placeholder="Título del Proyecto" placeholderTextColor="#64748b" value={newTitle} onChangeText={setNewTitle} style={styles.formInput} />
                             <TextInput placeholder="Descripción" placeholderTextColor="#64748b" value={newDesc} onChangeText={setNewDesc} multiline style={[styles.formInput, { height: 60 }]} />
                             <TextInput placeholder="URL Repositorio (GitHub)" placeholderTextColor="#64748b" value={newRepo} onChangeText={setNewRepo} style={styles.formInput} />
-                            <TextInput placeholder="URL de la imagen del proyecto" placeholderTextColor="#64748b" value={newImageUrl} onChangeText={setNewImageUrl} style={styles.formInput} />
-                            <TextInput placeholder="Análisis del Problema & Solución Técnica" placeholderTextColor="#64748b" value={newDoc} onChangeText={setNewDoc} multiline style={[styles.formInput, { height: 60 }]} />
-
-                            <Text style={{ color: '#cbd5e1', marginBottom: 6 }}>Categoría:</Text>
-                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-                              {categories.map(c => (
-                                <TouchableOpacity key={c.id} onPress={() => setNewCatId(c.id)} style={[styles.categoryPillBtn, newCatId === c.id && styles.categoryPillBtnActive]}>
-                                  <Text style={[styles.categoryPillText, newCatId === c.id && styles.categoryPillTextActive]}>{c.name}</Text>
-                                </TouchableOpacity>
-                              ))}
-                            </View>
+                            <TextInput placeholder="URL Proyecto en Vivo (Live URL)" placeholderTextColor="#64748b" value={newLiveUrl} onChangeText={setNewLiveUrl} style={styles.formInput} />
+                            <TextInput placeholder="URL Imagen" placeholderTextColor="#64748b" value={newImageUrl} onChangeText={setNewImageUrl} style={styles.formInput} />
+                            <TextInput placeholder="Análisis del Problema & Solución" placeholderTextColor="#64748b" value={newDoc} onChangeText={setNewDoc} multiline style={[styles.formInput, { height: 60 }]} />
+                            <TextInput placeholder="Diagrama Arquitectura (URL)" placeholderTextColor="#64748b" value={newArchitecture} onChangeText={setNewArchitecture} style={styles.formInput} />
+                            <TextInput placeholder="Retos y Lecciones Aprendidas" placeholderTextColor="#64748b" value={newLessons} onChangeText={setNewLessons} multiline style={[styles.formInput, { height: 60 }]} />
                             <TouchableOpacity style={styles.saveFormBtn} onPress={handleCreateProject}>
                               <Text style={styles.saveFormBtnText}>Guardar Proyecto en Base de Datos</Text>
                             </TouchableOpacity>
@@ -1330,16 +1577,15 @@ export default function App() {
                         )}
 
                         <View style={styles.dividerLine} />
-                        <Text style={styles.adminFormHeading}>Proyectos Registrados en la Base de Datos</Text>
+                        <Text style={styles.adminFormHeading}>Proyectos Registrados ({adminRealProjects.length})</Text>
                         {adminRealProjects.map(p => (
                           <View key={p.id} style={styles.adminItemRow}>
                             <View style={{ flex: 1 }}>
                               <Text style={{ color: '#f8fafc', fontWeight: 'bold' }}>{p.title}</Text>
                               <Text style={{ color: '#94a3b8', fontSize: 12 }}>
-                                {p.category_name} | Votos: {p.votes_count} | Comentarios: {p.comments?.length || 0}
+                                Votos: {p.votes_count || 0} | Comentarios: {p.comments?.length || 0}
                               </Text>
                             </View>
-
                             <TouchableOpacity
                               style={[styles.statusToggleBadge, { backgroundColor: p.is_active ? '#10b981' : '#64748b' }]}
                               onPress={() => handleToggleProjectStatus(p.id, p.is_active)}
@@ -1348,11 +1594,9 @@ export default function App() {
                                 {p.is_active ? "VISIBLE" : "OCULTO"}
                               </Text>
                             </TouchableOpacity>
-
                             <TouchableOpacity style={styles.editRowBtn} onPress={() => handleStartEdit(p)}>
                               <Text style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: 12 }}>Editar</Text>
                             </TouchableOpacity>
-
                             <TouchableOpacity style={styles.deleteRowBtn} onPress={() => handleDeleteProject(p.id)}>
                               <Text style={{ color: '#ef4444', fontWeight: 'bold', fontSize: 12 }}>Eliminar</Text>
                             </TouchableOpacity>
@@ -1362,22 +1606,33 @@ export default function App() {
                     )}
 
                     {/* ================================================================= */}
-                    {/* TAB: GESTIÓN DE IDEAS DE DESARROLLO                               */}
+                    {/* TAB: GESTIÓN DE IDEAS DE DESARROLLO (CORREGIDO Y RESTAURADO)       */}
                     {/* ================================================================= */}
                     {adminTab === 'ideas' && (
                       <View>
-                        {editingItem ? (
+                        {editingItem && editingItem.is_idea ? (
+                          /* Formulario de Edición de Idea */
                           <View style={styles.editCardHighlight}>
-                            <Text style={styles.adminFormHeading}>Editar Idea de Desarrollo</Text>
+                            <Text style={styles.adminFormHeading}>✏️ Editando Idea: {editingItem.title}</Text>
                             <TextInput placeholder="Título de la Idea" placeholderTextColor="#64748b" value={editItemTitle} onChangeText={setEditItemTitle} style={styles.formInput} />
                             <TextInput placeholder="Descripción de la Idea" placeholderTextColor="#64748b" value={editItemDesc} onChangeText={setEditItemDesc} multiline style={[styles.formInput, { height: 70 }]} />
                             <TextInput placeholder="URL Repositorio o Roadmap" placeholderTextColor="#64748b" value={editItemRepo} onChangeText={setEditItemRepo} style={styles.formInput} />
-                            <TextInput placeholder="URL de la imagen de la idea" placeholderTextColor="#64748b" value={editItemImageUrl} onChangeText={setEditItemImageUrl} style={styles.formInput} />
-                            <TextInput placeholder="Visión Técnica y Problema a Resolver" placeholderTextColor="#64748b" value={editItemDoc} onChangeText={setEditItemDoc} multiline style={[styles.formInput, { height: 70 }]} />
+                            <TextInput placeholder="URL de Demo o Beta en Vivo" placeholderTextColor="#64748b" value={editItemLiveUrl} onChangeText={setEditItemLiveUrl} style={styles.formInput} />
+                            <TextInput placeholder="URL Imagen de la Idea" placeholderTextColor="#64748b" value={editItemImageUrl} onChangeText={setEditItemImageUrl} style={styles.formInput} />
+                            <TextInput placeholder="Visión Técnica / Problema" placeholderTextColor="#64748b" value={editItemDoc} onChangeText={setEditItemDoc} multiline style={[styles.formInput, { height: 70 }]} />
+
+                            <TouchableOpacity
+                              style={[styles.availabilityCardToggle, { backgroundColor: editItemIsIdea ? '#1e3a5f' : '#059669', marginTop: 8 }]}
+                              onPress={() => setEditItemIsIdea(!editItemIsIdea)}
+                            >
+                              <Text style={{ color: '#ffffff', fontWeight: 'bold', fontSize: 12 }}>
+                                Fase Actual: {editItemIsIdea ? "💡 Idea de Desarrollo" : "🚀 Proyecto Terminado"} (Clic para cambiar)
+                              </Text>
+                            </TouchableOpacity>
 
                             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
                               <TouchableOpacity style={[styles.saveFormBtn, { flex: 1 }]} onPress={handleSaveEdit}>
-                                <Text style={styles.saveFormBtnText}>Guardar Cambios de la Idea</Text>
+                                <Text style={styles.saveFormBtnText}>Guardar Cambios</Text>
                               </TouchableOpacity>
                               <TouchableOpacity style={[styles.cancelBtn, { flex: 1 }]} onPress={() => setEditingItem(null)}>
                                 <Text style={styles.cancelBtnText}>Cancelar</Text>
@@ -1385,14 +1640,17 @@ export default function App() {
                             </View>
                           </View>
                         ) : (
+                          /* Formulario de Creación de Nueva Idea */
                           <View>
                             <Text style={styles.adminFormHeading}>Publicar Nueva Idea de Desarrollo</Text>
-                            <TextInput placeholder="Título de la Idea (ej. Sistema de Agentes Autónomos)" placeholderTextColor="#64748b" value={newIdeaTitle} onChangeText={setNewIdeaTitle} style={styles.formInput} />
+                            <TextInput placeholder="Título de la Idea" placeholderTextColor="#64748b" value={newIdeaTitle} onChangeText={setNewIdeaTitle} style={styles.formInput} />
                             <TextInput placeholder="Descripción detallada de la propuesta" placeholderTextColor="#64748b" value={newIdeaDesc} onChangeText={setNewIdeaDesc} multiline style={[styles.formInput, { height: 60 }]} />
-                            <TextInput placeholder="Visión técnica, justificación o problema que resuelve" placeholderTextColor="#64748b" value={newIdeaDoc} onChangeText={setNewIdeaDoc} multiline style={[styles.formInput, { height: 60 }]} />
+                            <TextInput placeholder="Visión técnica o problema a resolver" placeholderTextColor="#64748b" value={newIdeaDoc} onChangeText={setNewIdeaDoc} multiline style={[styles.formInput, { height: 60 }]} />
                             <TextInput placeholder="URL Repositorio o Roadmap (Opcional)" placeholderTextColor="#64748b" value={newIdeaRepo} onChangeText={setNewIdeaRepo} style={styles.formInput} />
-                            <TextInput placeholder="URL de la imagen de la idea" placeholderTextColor="#64748b" value={newIdeaImageUrl} onChangeText={setNewIdeaImageUrl} style={styles.formInput} />
+                            <TextInput placeholder="URL de Demo o Beta en Vivo (Opcional)" placeholderTextColor="#64748b" value={newIdeaLiveUrl} onChangeText={setNewIdeaLiveUrl} style={styles.formInput} />
+                            <TextInput placeholder="URL Imagen de la Idea (Opcional)" placeholderTextColor="#64748b" value={newIdeaImageUrl} onChangeText={setNewIdeaImageUrl} style={styles.formInput} />
 
+                            {/* BOTÓN CONECTADO A handleCreateIdea */}
                             <TouchableOpacity style={styles.saveFormBtn} onPress={handleCreateIdea}>
                               <Text style={styles.saveFormBtnText}>Guardar Idea en el Laboratorio</Text>
                             </TouchableOpacity>
@@ -1400,40 +1658,43 @@ export default function App() {
                         )}
 
                         <View style={styles.dividerLine} />
-                        <Text style={styles.adminFormHeading}>Ideas de Desarrollo en la Base de Datos</Text>
-                        {adminIdeaProjects.map(i => (
-                          <View key={i.id} style={styles.adminItemRow}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={{ color: '#f8fafc', fontWeight: 'bold' }}>{i.title}</Text>
-                              <Text style={{ color: '#94a3b8', fontSize: 12 }}>
-                                Valoraciones: {i.votes_count} | Comentarios de comunidad: {i.comments?.length || 0}
-                              </Text>
+                        <Text style={styles.adminFormHeading}>
+                          Ideas de Desarrollo Registradas ({adminIdeaProjects.length})
+                        </Text>
+
+                        {adminIdeaProjects.length === 0 ? (
+                          <Text style={{ color: '#94a3b8', fontStyle: 'italic', marginVertical: 10 }}>
+                            No hay ideas registradas actualmente en la base de datos.
+                          </Text>
+                        ) : (
+                          adminIdeaProjects.map(i => (
+                            <View key={i.id} style={styles.adminItemRow}>
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ color: '#f8fafc', fontWeight: 'bold' }}>{i.title}</Text>
+                                <Text style={{ color: '#94a3b8', fontSize: 12 }}>
+                                  Valoraciones: {i.votes_count || 0} | Comentarios: {i.comments?.length || 0}
+                                </Text>
+                              </View>
+                              <TouchableOpacity
+                                style={[styles.statusToggleBadge, { backgroundColor: i.is_active ? '#10b981' : '#64748b' }]}
+                                onPress={() => handleToggleProjectStatus(i.id, i.is_active)}
+                              >
+                                <Text style={{ color: '#0f172a', fontWeight: 'bold', fontSize: 11 }}>
+                                  {i.is_active ? "VISIBLE" : "OCULTO"}
+                                </Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity style={styles.editRowBtn} onPress={() => handleStartEdit(i)}>
+                                <Text style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: 12 }}>Editar</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity style={styles.deleteRowBtn} onPress={() => handleDeleteProject(i.id)}>
+                                <Text style={{ color: '#ef4444', fontWeight: 'bold', fontSize: 12 }}>Eliminar</Text>
+                              </TouchableOpacity>
                             </View>
-
-                            <TouchableOpacity
-                              style={[styles.statusToggleBadge, { backgroundColor: i.is_active ? '#10b981' : '#64748b' }]}
-                              onPress={() => handleToggleProjectStatus(i.id, i.is_active)}
-                            >
-                              <Text style={{ color: '#0f172a', fontWeight: 'bold', fontSize: 11 }}>
-                                {i.is_active ? "VISIBLE" : "OCULTO"}
-                              </Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity style={styles.editRowBtn} onPress={() => handleStartEdit(i)}>
-                              <Text style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: 12 }}>Editar</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity style={styles.deleteRowBtn} onPress={() => handleDeleteProject(i.id)}>
-                              <Text style={{ color: '#ef4444', fontWeight: 'bold', fontSize: 12 }}>Eliminar</Text>
-                            </TouchableOpacity>
-                          </View>
-                        ))}
+                          ))
+                        )}
                       </View>
                     )}
 
-                    {/* ================================================================= */}
-                    {/* TAB: GESTIÓN DE PERFIL, FOTO DE CARTELERA, EXPERIENCIA Y SKILLS   */}
-                    {/* ================================================================= */}
                     {adminTab === 'profile' && (
                       <View>
                         <Text style={styles.adminFormHeading}>Foto de Cartelera & Perfil</Text>
@@ -1479,10 +1740,19 @@ export default function App() {
                         <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 4 }}>Descripción y Propuesta de Valor (Cartelera):</Text>
                         <TextInput placeholder="Descripción amplia sobre tu experiencia y lo que puedes hacer" placeholderTextColor="#64748b" value={editBio} onChangeText={setEditBio} multiline style={[styles.formInput, { height: 90 }]} />
 
+                        <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 4 }}>Trayectoria (CV):</Text>
+                        <TextInput placeholder="Habla de tu trayectoria y retos" placeholderTextColor="#64748b" value={editTrajectory} onChangeText={setEditTrajectory} multiline style={[styles.formInput, { height: 90 }]} />
+
+                        <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 4 }}>URL de tu CV en PDF:</Text>
+                        <TextInput placeholder="/uploads/cv.pdf o https://link.com/cv.pdf" placeholderTextColor="#64748b" value={editCvUrl} onChangeText={setEditCvUrl} style={styles.formInput} />
+
                         <Text style={styles.adminFormHeading}>Años de Experiencia</Text>
                         <View style={{ flexDirection: 'row', gap: 12 }}>
                           <View style={{ flex: 1 }}>
-                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 4 }}>Año de Inicio de Carrera:</Text>
+                            <Text style={styles.adminFormHeading}>Año de Inicio de Carrera</Text>
+                            <Text style={{ color: '#94a3b8', fontSize: 12, marginBottom: 6 }}>
+                              Los años de experiencia se calcularán automáticamente en la plataforma restando el año actual menos este año.
+                            </Text>
                             <TextInput
                               placeholder="2021"
                               placeholderTextColor="#64748b"
@@ -1520,6 +1790,16 @@ export default function App() {
                           style={[styles.formInput, { height: 75 }]}
                         />
 
+                        <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 4 }}>Buenas Prácticas (separadas por coma):</Text>
+                        <TextInput
+                          placeholder="Patrones de Diseño, Clean Architecture, CI/CD"
+                          placeholderTextColor="#64748b"
+                          value={editPractices}
+                          onChangeText={setEditPractices}
+                          multiline
+                          style={[styles.formInput, { height: 50 }]}
+                        />
+
                         <TouchableOpacity
                           style={[styles.availabilityCardToggle, { backgroundColor: editIsAvailable ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)' }]}
                           onPress={() => setEditIsAvailable(!editIsAvailable)}
@@ -1538,6 +1818,7 @@ export default function App() {
 
                         <TouchableOpacity style={styles.saveFormBtn} onPress={handleSaveProfile}>
                           <Text style={styles.saveFormBtnText}>Guardar Todo el Perfil en Base de Datos</Text>
+                          
                         </TouchableOpacity>
                       </View>
                     )}
@@ -1572,12 +1853,20 @@ export default function App() {
                         {messages.length === 0 ? (
                           <Text style={{ color: '#94a3b8' }}>No hay mensajes recibidos aún.</Text>
                         ) : (
-                          messages.map(m => (
-                            <View key={m.id} style={styles.messageBoxItem}>
-                              <Text style={{ color: '#38bdf8', fontWeight: 'bold' }}>De: {m.sender_email}</Text>
-                              <Text style={{ color: '#f8fafc', marginTop: 4 }}>{m.message}</Text>
-                            </View>
-                          ))
+                          messages.map(m => {
+                            const relatedProject = adminProjects.find(p => p.id === m.project_id);
+                            return (
+                              <View key={m.id} style={styles.messageBoxItem}>
+                                <Text style={{ color: '#38bdf8', fontWeight: 'bold' }}>De: {m.sender_email}</Text>
+                                {relatedProject ? (
+                                  <View style={{ backgroundColor: '#0f172a', padding: 6, borderRadius: 4, marginTop: 4 }}>
+                                    <Text style={{ color: '#94a3b8', fontSize: 11 }}>📌 Sobre: {relatedProject.title}</Text>
+                                  </View>
+                                ) : null}
+                                <Text style={{ color: '#f8fafc', marginTop: 4 }}>{m.message}</Text>
+                              </View>
+                            );
+                          })
                         )}
                       </View>
                     )}
@@ -1594,6 +1883,7 @@ export default function App() {
       <View style={styles.footerBar}>
         <Text style={styles.footerBarText}>
           © {currentYear} {profile?.full_name || "Carlos Andrés Corrales Díaz"}. Arquitectura Backend con Python y FastAPI.
+
         </Text>
       </View>
     </View>
@@ -1618,11 +1908,133 @@ const styles = StyleSheet.create({
     zIndex: 99999,
 
   },
+  // TARJETA PANORÁMICA DE ANCHO AMPLIO (STACK TECNOLÓGICO)
+  // TARJETA PANORÁMICA EXPANDIDA AL 100%
+  portfolioTechFullCard: {
+    width: '100%',
+    alignSelf: 'stretch', // Fuerza a ocupar todo el espacio horizontal disponible
+    backgroundColor: '#0f172a', // Mismo tono de fondo de la sección de habilidades
+    borderRadius: 14,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    marginTop: 20,
+    marginBottom: 36,
+  },
+  portfolioTechHeader: {
+    marginBottom: 20,
+    alignItems: 'flex-start',
+  },
+  techBadgePill: {
+    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+    borderWidth: 1,
+    borderColor: '#38bdf8',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 4,
+    marginBottom: 8,
+  },
+  techBadgePillText: {
+    color: '#38bdf8',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  portfolioTechTitle: {
+    color: '#f8fafc',
+    fontSize: 20,
+    fontWeight: 'bold',
+  },
+  portfolioTechSubtitle: {
+    color: '#64748b',
+    fontSize: 13,
+    marginTop: 4,
+  },
+  portfolioTechGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 16,
+    justifyContent: 'space-between',
+  },
+  techSpecBox: {
+    flex: 1,
+    minWidth: 260,
+    backgroundColor: '#1e293b',
+    padding: 18,
+    borderRadius: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: '#38bdf8',
+  },
+  techSpecCategory: {
+    color: '#38bdf8',
+    fontSize: 11,
+    fontWeight: 'bold',
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  techSpecMain: {
+    color: '#f8fafc',
+    fontSize: 15,
+    fontWeight: 'bold',
+    marginBottom: 6,
+  },
+  techSpecDesc: {
+    color: '#94a3b8',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+
   toastText: {
     color: '#38bdf8',
     fontWeight: 'bold',
     fontSize: 14,
   },
+
+  csvActionButton: {
+    marginTop: 10,
+    backgroundColor: '#1e293b',
+    borderWidth: 1,
+    borderColor: '#10b981',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    width: '100%', // Ocupa todo el ancho de la columna izquierda para alinearse con la foto
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  platformBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    borderWidth: 1,
+    borderColor: '#10b981',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    marginBottom: 8,
+  },
+  platformBadgeText: {
+    color: '#10b981',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  csvButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10, // Espaciado consistente entre ícono y texto
+  },
+  csvIconImage: {
+    width: 20,
+    height: 20,
+    resizeMode: 'contain', // Mantiene la relación de aspecto sin distorsionar la imagen
+  },
+  csvActionButtonText: {
+    color: '#10b981',
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+
   navbar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1707,41 +2119,48 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: 'bold',
   },
+
   scrollContent: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 24,   // Padding lateral adecuado sin ser excesivo
     paddingBottom: 60,
-    maxWidth: 1280,
+    maxWidth: 1600,          // <--- AUMENTAMOS DE 1280 A 1600px PARA ABRIR LA VISTA EN PC
     alignSelf: 'center',
-    width: '100%',
+    width: '96%',            // <--- APROVECHA EL 96% DEL ANCHO DE PANTALLA EN CUALQUIER RESOLUCIÓN
+    alignItems: 'center',
   },
 
   // =========================================================================
   // ESTILOS CARTELERA / BILLBOARD HEADER
   // =========================================================================
   billboardContainer: {
-    marginTop: 24,
+    marginTop: 20,
     marginBottom: 32,
     backgroundColor: '#0f172a',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#1e293b',
-    padding: 28,
+    padding: 20, // Padding equilibrado
+    width: '100%',
     overflow: 'hidden',
   },
   billboardGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 28,
-    alignItems: 'flex-start',
+    gap: 24,
+    alignItems: 'center', // Centra la foto y los detalles
+    justifyContent: 'center', // Evita que se recuesten a la izquierda
   },
+
+  // COLUMNA DE LA FOTO Y BOTÓN CSV
   billboardPosterCol: {
-    minWidth: 220,
-    flex: 1,
-    alignSelf: 'stretch',
+    width: '100%',
+    maxWidth: 320, // Limitamos el ancho para que en móviles no se deforme
+    alignSelf: 'center',
+    alignItems: 'center',
   },
   billboardPosterFrame: {
     width: '100%',
-    aspectRatio: 3 / 4,
+    height: 380, // Altura óptima para mostrar rostro y contexto
     borderRadius: 14,
     overflow: 'hidden',
     backgroundColor: '#1e293b',
@@ -1758,21 +2177,24 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-    padding: 16,
+    backgroundColor: 'rgba(15, 23, 42, 0.90)',
+    padding: 12,
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: 'rgba(51, 65, 85, 0.6)',
+    alignItems: 'center',
   },
   posterNameText: {
     color: '#ffffff',
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: 'bold',
+    textAlign: 'center',
   },
   posterRoleText: {
     color: '#38bdf8',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     marginTop: 2,
+    textAlign: 'center',
   },
   locationPill: {
     marginTop: 6,
@@ -1780,14 +2202,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 4,
-    alignSelf: 'flex-start',
+    alignSelf: 'center',
   },
   locationPillText: {
     color: '#94a3b8',
     fontSize: 10,
+    textAlign: 'center',
   },
+
   billboardDetailsCol: {
-    flex: 2,
+    flex: 2.4,
     minWidth: 260,
   },
   sectionPillTag: {
@@ -1818,6 +2242,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 22,
     marginBottom: 18,
+  },
+  trajectoryBox: {
+    backgroundColor: '#0f172a',
+    padding: 16,
+    borderRadius: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: '#38bdf8',
+    marginBottom: 20,
   },
   experienceMetricCard: {
     backgroundColor: '#131d31',
@@ -2023,9 +2455,24 @@ const styles = StyleSheet.create({
     marginBottom: 40,
     backgroundColor: '#0c1322',
     borderRadius: 16,
-    padding: 26,
+    padding: 24,
     borderWidth: 1,
     borderColor: '#1e3a5f',
+    width: '100%',
+  },
+  ideasVerticalStack: {
+    flexDirection: 'column',
+    gap: 16,
+    marginTop: 16,
+    width: '100%',
+  },
+  ideaFullWidthCard: {
+    backgroundColor: '#131e33',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    padding: 20,
+    width: '100%',
   },
   labBadge: {
     alignSelf: 'flex-start',
@@ -2044,8 +2491,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   ideasGrid: {
-    gap: 16,
-    marginTop: 10,
+    flexDirection: 'row', // Distribuye las tarjetas en filas horizontales en pantallas anchas
+    flexWrap: 'wrap',     // Permite que bajen si no caben
+    gap: 20,              // Espaciado uniforme entre tarjetas
+    marginTop: 16,
+    width: '100%',
+    justifyContent: 'center', // Mantiene la alineación centrada si hay pocas tarjetas
   },
   ideaCard: {
     backgroundColor: '#131e33',
@@ -2053,6 +2504,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#1e293b',
     padding: 20,
+    flex: 1,              // Permite que las tarjetas crezcan y llenen el espacio disponible
+    minWidth: 320,        // En pantallas pequeñas no se encogerán menos de 320px
+    maxWidth: 480,        // En PC adoptan un tamaño amplio y elegante
   },
   ideaCardHeader: {
     flexDirection: 'row',
@@ -2315,8 +2769,11 @@ const styles = StyleSheet.create({
   projectsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 20,
+    gap: 16,
+    justifyContent: 'flex-start',
+    paddingHorizontal: 0,
   },
+
   projectCard: {
     width: '100%',
     maxWidth: 380,
@@ -2786,9 +3243,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginBottom: 10,
   },
+
   footerBar: {
+    width: '100%',
     paddingVertical: 20,
+    paddingHorizontal: 20, // Padding para que el texto no toque bordes
     alignItems: 'center',
+    justifyContent: 'center',
     borderTopWidth: 1,
     borderTopColor: '#1e293b',
     backgroundColor: '#0b1120',
@@ -2796,5 +3257,7 @@ const styles = StyleSheet.create({
   footerBarText: {
     color: '#64748b',
     fontSize: 12,
+    textAlign: 'center', // Centra el texto del copyright en dispositivos móviles
+    lineHeight: 18,
   },
 });
