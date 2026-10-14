@@ -15,7 +15,44 @@ import {
   Animated
 } from 'react-native';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://backend-portafolio-41qp.onrender.com';
+const getDefaultApiUrl = () => {
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
+  }
+  if (
+    typeof window !== 'undefined' &&
+    window.location &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ) {
+    return 'http://localhost:8000';
+  }
+  return 'https://backend-portafolio-41qp.onrender.com';
+};
+
+const API_URL = getDefaultApiUrl();
+
+const resolveImageUrl = (url) => {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return trimmed;
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
+  if (trimmed.startsWith('/uploads/')) return `${API_URL}${trimmed}`;
+  if (trimmed.startsWith('uploads/')) return `${API_URL}/${trimmed}`;
+  return `https://${trimmed}`;
+};
+
+const openSafeUrl = (url) => {
+  if (!url) return;
+  const trimmed = url.trim();
+  if (!trimmed) return;
+  const targetUrl = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  if (typeof window !== 'undefined' && window.open) {
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  } else {
+    Linking.openURL(targetUrl).catch((err) => console.error("Error al abrir URL:", err));
+  }
+};
 
 const fetchWithTimeout = async (url, options = {}, timeoutMs = 40000) => {
   const controller = new AbortController();
@@ -89,6 +126,8 @@ export default function App() {
   const [newArchitecture, setNewArchitecture] = useState('');
   const [newLessons, setNewLessons] = useState('');
   const [newCatId, setNewCatId] = useState(1);
+  const [selectedProjectImageFile, setSelectedProjectImageFile] = useState(null);
+  const [selectedArchFile, setSelectedArchFile] = useState(null);
 
   // Formulario Nueva Idea de Desarrollo (Admin)
   const [newIdeaTitle, setNewIdeaTitle] = useState('');
@@ -115,6 +154,8 @@ export default function App() {
   const [editItemLessons, setEditItemLessons] = useState('');
   const [editItemCatId, setEditItemCatId] = useState(1);
   const [editItemIsIdea, setEditItemIsIdea] = useState(false);
+  const [selectedEditImageFile, setSelectedEditImageFile] = useState(null);
+  const [selectedEditArchFile, setSelectedEditArchFile] = useState(null);
 
   // Formulario Nuevas Categorías (Admin)
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -195,7 +236,7 @@ export default function App() {
       setEditTrajectory(data.trajectory || '');
       setEditCvUrl(data.cv_url || '');
       setEditAvatarUrl(data.avatar_url || '');
-      setAvatarPreview(data.avatar_url || '');
+      setAvatarPreview(data.avatar_url ? resolveImageUrl(data.avatar_url) : '');
     } catch (e) {
       console.error("Error al cargar perfil desde BD:", e);
     }
@@ -372,9 +413,9 @@ export default function App() {
     }
   };
 
-  // Subida de imagen desde archivo local (Web)
+  // Subida de foto de perfil desde archivo local (Web)
   const handlePickLocalImage = () => {
-    if (Platform.OS === 'web') {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/*';
@@ -383,12 +424,76 @@ export default function App() {
         if (file) {
           setSelectedAvatarFile(file);
           setAvatarPreview(URL.createObjectURL(file));
-          showToast("Imagen seleccionada. Presiona 'Guardar Perfil' para aplicar.");
+          showToast("Foto de perfil seleccionada. Presiona 'Guardar Todo el Perfil' para aplicar.");
         }
       };
       input.click();
     } else {
       alert("Copia y pega la URL directa de la imagen en el campo correspondiente.");
+    }
+  };
+
+  // Subida de CV desde archivo local (Web)
+  const handlePickLocalCv = () => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.pdf,application/pdf';
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          setSelectedCvFile(file);
+          setEditCvUrl(file.name);
+          showToast(`Archivo CV '${file.name}' seleccionado. Presiona 'Guardar Todo el Perfil' para subirlo.`);
+        }
+      };
+      input.click();
+    }
+  };
+
+  // Subida de imagen de proyecto desde archivo local (Web)
+  const handlePickLocalProjectImage = (isEditing = false) => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          if (isEditing) {
+            setSelectedEditImageFile(file);
+            setEditItemImageUrl(file.name);
+          } else {
+            setSelectedProjectImageFile(file);
+            setNewImageUrl(file.name);
+          }
+          showToast(`Imagen '${file.name}' seleccionada.`);
+        }
+      };
+      input.click();
+    }
+  };
+
+  // Subida de diagrama de arquitectura desde archivo local (Web)
+  const handlePickLocalArchDiagram = (isEditing = false) => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          if (isEditing) {
+            setSelectedEditArchFile(file);
+            setEditItemArchitecture(file.name);
+          } else {
+            setSelectedArchFile(file);
+            setNewArchitecture(file.name);
+          }
+          showToast(`Diagrama '${file.name}' seleccionado.`);
+        }
+      };
+      input.click();
     }
   };
 
@@ -411,13 +516,11 @@ export default function App() {
       formData.append('practices', editPractices);
       formData.append('trajectory', editTrajectory);
 
-      // Enviar la URL de CV directamente sin condicionar por .trim()
       formData.append('cv_url', editCvUrl ? editCvUrl.trim() : '');
       if (selectedCvFile) {
         formData.append('cv_file', selectedCvFile);
       }
 
-      // Enviar la URL de Avatar directamente
       formData.append('avatar_url', editAvatarUrl ? editAvatarUrl.trim() : '');
       if (selectedAvatarFile) {
         formData.append('avatar', selectedAvatarFile);
@@ -432,7 +535,15 @@ export default function App() {
         const updated = await res.json();
         setProfile(updated);
         setSelectedAvatarFile(null);
-        showToast("Perfil, habilidades y cartelera guardados en la base de datos");
+        setSelectedCvFile(null);
+        if (updated.avatar_url) {
+          setEditAvatarUrl(updated.avatar_url);
+          setAvatarPreview(resolveImageUrl(updated.avatar_url));
+        }
+        if (updated.cv_url) {
+          setEditCvUrl(updated.cv_url);
+        }
+        showToast("Perfil, foto de perfil y habilidades guardados en la base de datos");
       } else {
         alert("Error al guardar perfil.");
       }
@@ -449,18 +560,25 @@ export default function App() {
     }
     try {
       const formData = new FormData();
-      formData.append('title', newTitle);
-      formData.append('description', newDesc);
-      formData.append('repository_url', newRepo || 'https://github.com/');
-      formData.append('problem_document', newDoc);
-      formData.append('image_url', newImageUrl || '');
-      formData.append('live_url', newLiveUrl || '');
-      formData.append('impact_statement', newImpact || '');
-      formData.append('architecture_image_url', newArchitecture || '');
-      formData.append('lessons_learned', newLessons || '');
+      formData.append('title', newTitle.trim());
+      formData.append('description', newDesc.trim());
+      formData.append('repository_url', newRepo.trim() || 'https://github.com/');
+      formData.append('problem_document', newDoc.trim());
+      formData.append('image_url', newImageUrl.trim());
+      formData.append('live_url', newLiveUrl.trim());
+      formData.append('impact_statement', newImpact.trim());
+      formData.append('architecture_image_url', newArchitecture.trim());
+      formData.append('lessons_learned', newLessons.trim());
       formData.append('category_id', newCatId);
       formData.append('is_active', 'true');
       formData.append('is_idea', 'false');
+
+      if (selectedProjectImageFile) {
+        formData.append('image_file', selectedProjectImageFile);
+      }
+      if (selectedArchFile) {
+        formData.append('architecture_file', selectedArchFile);
+      }
 
       const res = await fetch(`${API_URL}/admin/projects`, {
         method: 'POST',
@@ -470,14 +588,19 @@ export default function App() {
       if (res.ok) {
         setNewTitle(''); setNewDesc(''); setNewRepo(''); setNewDoc(''); setNewImageUrl(''); setNewLiveUrl('');
         setNewImpact(''); setNewArchitecture(''); setNewLessons('');
+        setSelectedProjectImageFile(null);
+        setSelectedArchFile(null);
         fetchProjects();
         fetchAdminProjects();
-        showToast("Proyecto registrado exitosamente");
+        showToast("Proyecto registrado exitosamente con todos sus enlaces y recursos");
+      } else {
+        alert("Error al guardar el proyecto en el servidor.");
       }
     } catch (e) {
       alert("Error al crear proyecto.");
     }
   };
+
   const handleCreateIdea = async () => {
     if (!newIdeaTitle.trim() || !newIdeaDesc.trim()) {
       alert("Por favor completa al menos el título y la descripción de la idea.");
@@ -487,16 +610,16 @@ export default function App() {
       const formData = new FormData();
       formData.append('title', newIdeaTitle.trim());
       formData.append('description', newIdeaDesc.trim());
-      formData.append('repository_url', newIdeaRepo.trim() || '');
-      formData.append('problem_document', newIdeaDoc.trim() || '');
-      formData.append('image_url', newIdeaImageUrl.trim() || '');
-      formData.append('live_url', newIdeaLiveUrl.trim() || '');
-      formData.append('impact_statement', newIdeaImpact.trim() || '');
-      formData.append('architecture_image_url', newIdeaArchitecture.trim() || '');
-      formData.append('lessons_learned', newIdeaLessons.trim() || '');
+      formData.append('repository_url', newIdeaRepo.trim());
+      formData.append('problem_document', newIdeaDoc.trim());
+      formData.append('image_url', newIdeaImageUrl.trim());
+      formData.append('live_url', newIdeaLiveUrl.trim());
+      formData.append('impact_statement', newIdeaImpact.trim());
+      formData.append('architecture_image_url', newIdeaArchitecture.trim());
+      formData.append('lessons_learned', newIdeaLessons.trim());
       formData.append('category_id', newIdeaCatId || categories[0]?.id || 1);
       formData.append('is_active', 'true');
-      formData.append('is_idea', 'true'); // IMPORTANTE: Marca el registro explícitamente como Idea
+      formData.append('is_idea', 'true');
 
       const res = await fetch(`${API_URL}/admin/projects`, {
         method: 'POST',
@@ -505,7 +628,6 @@ export default function App() {
       });
 
       if (res.ok) {
-        // Limpiamos el formulario tras guardar exitosamente
         setNewIdeaTitle('');
         setNewIdeaDesc('');
         setNewIdeaRepo('');
@@ -516,7 +638,6 @@ export default function App() {
         setNewIdeaArchitecture('');
         setNewIdeaLessons('');
 
-        // Recargamos datos en tiempo real
         await fetchIdeas();
         await fetchAdminProjects();
         showToast("💡 Nueva idea registrada correctamente en el Laboratorio");
@@ -543,7 +664,9 @@ export default function App() {
     setEditItemArchitecture(item.architecture_image_url || '');
     setEditItemLessons(item.lessons_learned || '');
     setEditItemCatId(item.category_id || 1);
-    setEditItemIsIdea(item.is_idea || false);
+    setEditItemIsIdea(Boolean(item.is_idea));
+    setSelectedEditImageFile(null);
+    setSelectedEditArchFile(null);
   };
 
   // Admin: Guardar Edición de Proyecto o Idea
@@ -551,18 +674,25 @@ export default function App() {
     if (!editingItem) return;
     try {
       const formData = new FormData();
-      formData.append('title', editItemTitle);
-      formData.append('description', editItemDesc);
-      formData.append('repository_url', editItemRepo);
-      formData.append('problem_document', editItemDoc);
-      formData.append('image_url', editItemImageUrl || '');
-      formData.append('live_url', editItemLiveUrl || '');
-      formData.append('impact_statement', editItemImpact || '');
-      formData.append('architecture_image_url', editItemArchitecture || '');
-      formData.append('lessons_learned', editItemLessons || '');
+      formData.append('title', editItemTitle.trim());
+      formData.append('description', editItemDesc.trim());
+      formData.append('repository_url', editItemRepo.trim());
+      formData.append('problem_document', editItemDoc.trim());
+      formData.append('image_url', editItemImageUrl.trim());
+      formData.append('live_url', editItemLiveUrl.trim());
+      formData.append('impact_statement', editItemImpact.trim());
+      formData.append('architecture_image_url', editItemArchitecture.trim());
+      formData.append('lessons_learned', editItemLessons.trim());
       formData.append('category_id', editItemCatId);
       formData.append('is_active', editingItem.is_active ? 'true' : 'false');
       formData.append('is_idea', editItemIsIdea ? 'true' : 'false');
+
+      if (selectedEditImageFile) {
+        formData.append('image_file', selectedEditImageFile);
+      }
+      if (selectedEditArchFile) {
+        formData.append('architecture_file', selectedEditArchFile);
+      }
 
       const res = await fetch(`${API_URL}/admin/projects/${editingItem.id}`, {
         method: 'PUT',
@@ -571,10 +701,14 @@ export default function App() {
       });
       if (res.ok) {
         setEditingItem(null);
+        setSelectedEditImageFile(null);
+        setSelectedEditArchFile(null);
         fetchProjects();
         fetchIdeas();
         fetchAdminProjects();
         showToast("Elemento actualizado correctamente en la base de datos");
+      } else {
+        alert("Error al guardar cambios en el servidor.");
       }
     } catch (e) {
       alert("Error al actualizar.");
@@ -663,11 +797,11 @@ export default function App() {
     ? Math.max(1, currentYear - profile.career_start_year)
     : (profile?.experience_years || 5);
 
-  const formattedAvatar = avatarPreview || (profile?.avatar_url?.startsWith('http')
-    ? profile.avatar_url
+  const formattedAvatar = avatarPreview
+    ? resolveImageUrl(avatarPreview)
     : profile?.avatar_url
-      ? `${API_URL}${profile.avatar_url}`
-      : "https://github.com/CorralesCarlosA.png");
+      ? resolveImageUrl(profile.avatar_url)
+      : "https://github.com/CorralesCarlosA.png";
 
   // Lista de habilidades parsed — soporta formato "Nombre:Puntuación" y "Nombre"
   const skillsList = (profile?.skills || "Python:95, FastAPI:90, Django:80, APIs REST:92, PostgreSQL:85, SQLite:88, Docker:70, Git:87, Automatización IA:82, React Native:65, JavaScript:72")
@@ -1212,11 +1346,48 @@ export default function App() {
                       }}
                     >
                       <Text style={styles.voteIdeaBtnText}>
-                        {votedItems.includes(idea.id) ? 'Valorado' : 'Valorar'} ({idea.votes_count || 0})
+                        {votedItems.includes(idea.id) ? '⭐ Valorado' : '⭐ Valorar'} ({idea.votes_count || 0})
                       </Text>
                     </TouchableOpacity>
-                    <View style={[styles.commentIdeaBtn, { backgroundColor: '#1e3a5f' }]}>
-                      <Text style={styles.commentIdeaBtnText}>Ver detalles →</Text>
+
+                    {idea.live_url && idea.live_url.trim().length > 0 ? (
+                      <TouchableOpacity
+                        style={[styles.voteIdeaBtn, { backgroundColor: '#059669', borderColor: '#10b981' }]}
+                        onPress={(e) => {
+                          e.stopPropagation && e.stopPropagation();
+                          openSafeUrl(idea.live_url);
+                        }}
+                      >
+                        <Text style={[styles.voteIdeaBtnText, { color: '#ffffff' }]}>🌐 Visitar Demo ↗</Text>
+                      </TouchableOpacity>
+                    ) : null}
+
+                    {idea.repository_url && idea.repository_url.trim().length > 0 ? (
+                      <TouchableOpacity
+                        style={[styles.voteIdeaBtn, { backgroundColor: '#334155', borderColor: '#475569' }]}
+                        onPress={(e) => {
+                          e.stopPropagation && e.stopPropagation();
+                          openSafeUrl(idea.repository_url);
+                        }}
+                      >
+                        <Text style={[styles.voteIdeaBtnText, { color: '#e2e8f0' }]}>💻 GitHub / Roadmap ↗</Text>
+                      </TouchableOpacity>
+                    ) : null}
+
+                    {idea.architecture_image_url && idea.architecture_image_url.trim().length > 0 ? (
+                      <TouchableOpacity
+                        style={[styles.voteIdeaBtn, { backgroundColor: '#0284c7', borderColor: '#38bdf8' }]}
+                        onPress={(e) => {
+                          e.stopPropagation && e.stopPropagation();
+                          openSafeUrl(idea.architecture_image_url);
+                        }}
+                      >
+                        <Text style={[styles.voteIdeaBtnText, { color: '#ffffff' }]}>📐 Diagrama Arq. ↗</Text>
+                      </TouchableOpacity>
+                    ) : null}
+
+                    <View style={[styles.commentIdeaBtn, { backgroundColor: '#1e3a5f', marginLeft: 'auto' }]}>
+                      <Text style={styles.commentIdeaBtnText}>Ver detalles completos →</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -1541,6 +1712,21 @@ export default function App() {
                             <TextInput placeholder="Diagrama Arquitectura (URL)" placeholderTextColor="#64748b" value={editItemArchitecture} onChangeText={setEditItemArchitecture} style={styles.formInput} />
                             <TextInput placeholder="Retos y Aprendizaje" placeholderTextColor="#64748b" value={editItemLessons} onChangeText={setEditItemLessons} multiline style={[styles.formInput, { height: 70 }]} />
 
+                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría / Etiqueta:</Text>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+                              {categories.map(cat => (
+                                <TouchableOpacity
+                                  key={cat.id}
+                                  style={[styles.categoryPillBtn, editItemCatId === cat.id && styles.categoryPillBtnActive, { marginRight: 8, marginVertical: 2 }]}
+                                  onPress={() => setEditItemCatId(cat.id)}
+                                >
+                                  <Text style={[styles.categoryPillText, editItemCatId === cat.id && styles.categoryPillTextActive]}>
+                                    {cat.name}
+                                  </Text>
+                                </TouchableOpacity>
+                              ))}
+                            </ScrollView>
+
                             <TouchableOpacity
                               style={[styles.availabilityCardToggle, { backgroundColor: editItemIsIdea ? '#1e3a5f' : '#059669', marginTop: 8 }]}
                               onPress={() => setEditItemIsIdea(!editItemIsIdea)}
@@ -1570,6 +1756,21 @@ export default function App() {
                             <TextInput placeholder="Análisis del Problema & Solución" placeholderTextColor="#64748b" value={newDoc} onChangeText={setNewDoc} multiline style={[styles.formInput, { height: 60 }]} />
                             <TextInput placeholder="Diagrama Arquitectura (URL)" placeholderTextColor="#64748b" value={newArchitecture} onChangeText={setNewArchitecture} style={styles.formInput} />
                             <TextInput placeholder="Retos y Lecciones Aprendidas" placeholderTextColor="#64748b" value={newLessons} onChangeText={setNewLessons} multiline style={[styles.formInput, { height: 60 }]} />
+                            
+                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría / Etiqueta:</Text>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+                              {categories.map(cat => (
+                                <TouchableOpacity
+                                  key={cat.id}
+                                  style={[styles.categoryPillBtn, newCatId === cat.id && styles.categoryPillBtnActive, { marginRight: 8, marginVertical: 2 }]}
+                                  onPress={() => setNewCatId(cat.id)}
+                                >
+                                  <Text style={[styles.categoryPillText, newCatId === cat.id && styles.categoryPillTextActive]}>
+                                    {cat.name}
+                                  </Text>
+                                </TouchableOpacity>
+                              ))}
+                            </ScrollView>
                             <TouchableOpacity style={styles.saveFormBtn} onPress={handleCreateProject}>
                               <Text style={styles.saveFormBtnText}>Guardar Proyecto en Base de Datos</Text>
                             </TouchableOpacity>
@@ -1621,6 +1822,21 @@ export default function App() {
                             <TextInput placeholder="URL Imagen de la Idea" placeholderTextColor="#64748b" value={editItemImageUrl} onChangeText={setEditItemImageUrl} style={styles.formInput} />
                             <TextInput placeholder="Visión Técnica / Problema" placeholderTextColor="#64748b" value={editItemDoc} onChangeText={setEditItemDoc} multiline style={[styles.formInput, { height: 70 }]} />
 
+                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría / Etiqueta de la Idea:</Text>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+                              {categories.map(cat => (
+                                <TouchableOpacity
+                                  key={cat.id}
+                                  style={[styles.categoryPillBtn, editItemCatId === cat.id && styles.categoryPillBtnActive, { marginRight: 8, marginVertical: 2 }]}
+                                  onPress={() => setEditItemCatId(cat.id)}
+                                >
+                                  <Text style={[styles.categoryPillText, editItemCatId === cat.id && styles.categoryPillTextActive]}>
+                                    {cat.name}
+                                  </Text>
+                                </TouchableOpacity>
+                              ))}
+                            </ScrollView>
+
                             <TouchableOpacity
                               style={[styles.availabilityCardToggle, { backgroundColor: editItemIsIdea ? '#1e3a5f' : '#059669', marginTop: 8 }]}
                               onPress={() => setEditItemIsIdea(!editItemIsIdea)}
@@ -1649,6 +1865,21 @@ export default function App() {
                             <TextInput placeholder="URL Repositorio o Roadmap (Opcional)" placeholderTextColor="#64748b" value={newIdeaRepo} onChangeText={setNewIdeaRepo} style={styles.formInput} />
                             <TextInput placeholder="URL de Demo o Beta en Vivo (Opcional)" placeholderTextColor="#64748b" value={newIdeaLiveUrl} onChangeText={setNewIdeaLiveUrl} style={styles.formInput} />
                             <TextInput placeholder="URL Imagen de la Idea (Opcional)" placeholderTextColor="#64748b" value={newIdeaImageUrl} onChangeText={setNewIdeaImageUrl} style={styles.formInput} />
+
+                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría / Etiqueta de la Idea:</Text>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+                              {categories.map(cat => (
+                                <TouchableOpacity
+                                  key={cat.id}
+                                  style={[styles.categoryPillBtn, newIdeaCatId === cat.id && styles.categoryPillBtnActive, { marginRight: 8, marginVertical: 2 }]}
+                                  onPress={() => setNewIdeaCatId(cat.id)}
+                                >
+                                  <Text style={[styles.categoryPillText, newIdeaCatId === cat.id && styles.categoryPillTextActive]}>
+                                    {cat.name}
+                                  </Text>
+                                </TouchableOpacity>
+                              ))}
+                            </ScrollView>
 
                             {/* BOTÓN CONECTADO A handleCreateIdea */}
                             <TouchableOpacity style={styles.saveFormBtn} onPress={handleCreateIdea}>

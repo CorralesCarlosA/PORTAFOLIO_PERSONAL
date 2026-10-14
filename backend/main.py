@@ -11,6 +11,8 @@ from sqlalchemy import (
     ForeignKey,
     Table,
     Boolean,
+    inspect,
+    text,
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, Session, relationship
 from datetime import datetime, timedelta
@@ -19,15 +21,83 @@ from jose import JWTError, jwt
 import bcrypt
 import os
 import shutil
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from fastapi.responses import RedirectResponse, FileResponse
 
-DATABASE_URL = "sqlite:///./portfolio.db"
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./portfolio.db")
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
 SECRET_KEY = os.getenv("SECRET_KEY") or "development-only-secret-change-me"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 600
 
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+engine_kwargs = {}
+if "sqlite" in DATABASE_URL:
+    engine_kwargs["connect_args"] = {"check_same_thread": False}
+
+engine = create_engine(DATABASE_URL, **engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+
+# Configuración de Correo Electrónico
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+DEFAULT_ADMIN_EMAIL = os.getenv("ALERT_EMAIL", "carlos1999corrales@gmail.com")
+
+
+def send_notification_email(
+    sender_email: str,
+    subject_prefix: str,
+    message_body: str,
+    target_email: Optional[str] = None,
+) -> bool:
+    recipient = target_email or DEFAULT_ADMIN_EMAIL
+    if not SMTP_USER or not SMTP_PASSWORD:
+        print(
+            f"[Aviso Email] Credenciales SMTP no configuradas. Mensaje de {sender_email} almacenado en BD para revisión en panel."
+        )
+        return False
+    try:
+        msg = MIMEMultipart()
+        msg["From"] = SMTP_USER
+        msg["To"] = recipient
+        msg["Subject"] = f"{subject_prefix} - Portafolio Web"
+        msg["Reply-To"] = sender_email
+
+        body = (
+            f"Has recibido un nuevo mensaje a través de tu Portafolio Web:\n\n"
+            f"Remitente: {sender_email}\n"
+            f"Asunto / Contexto: {subject_prefix}\n\n"
+            f"Mensaje:\n{message_body}\n\n"
+            f"--------------------------------------------------\n"
+            f"Enviado el {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+        )
+        msg.attach(MIMEText(body, "plain", "utf-8"))
+
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.starttls()
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.sendmail(SMTP_USER, recipient, msg.as_string())
+        print(f"[Email Éxito] Notificación enviada a {recipient}")
+        return True
+    except Exception as e:
+        print(f"[Email Error] No se pudo enviar el correo: {e}")
+        return False
+
+
+def parse_bool(val) -> bool:
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, (int, float)):
+        return bool(val)
+    if isinstance(val, str):
+        return val.strip().lower() in ("true", "1", "t", "yes", "si")
+    return False
 
 
 # --- MODELOS ORM ---
@@ -52,7 +122,7 @@ class Profile(Base):
     )
     avatar_url = Column(String, default="https://github.com/CorralesCarlosA.png")
     is_available = Column(Boolean, default=True)
-    email = Column(String, default="carlosandrescorralesdiaz@gmail.com")
+    email = Column(String, default="carlos1999corrales@gmail.com")
     phone = Column(String, default="+57 3107155767")
     linkedin_url = Column(
         String,
@@ -67,6 +137,12 @@ class Profile(Base):
     skills = Column(
         Text,
         default="Python, FastAPI, Django, APIs REST, PostgreSQL, SQLite, Docker, Git, Automatización IA, React Native, JavaScript",
+    )
+    cv_url = Column(String, default="")
+    practices = Column(Text, default="CI/CD, Clean Architecture, SOLID, Testing TDD")
+    trajectory = Column(
+        Text,
+        default="A lo largo de mi carrera, he liderado el diseño y desarrollo de múltiples plataformas tecnológicas, enfocándome en la escalabilidad, mantenibilidad y la entrega de valor al negocio. He enfrentado desafíos que van desde la modernización de sistemas monolíticos hasta la integración de arquitecturas basadas en eventos y agentes de inteligencia artificial.",
     )
 
 
@@ -108,12 +184,16 @@ class Project(Base):
     title = Column(String, nullable=False)
     description = Column(Text, nullable=False)
     problem_document = Column(Text)
-    repository_url = Column(String, nullable=False)
+    repository_url = Column(String, nullable=False, default="")
     image_url = Column(String, default="")
     category_id = Column(Integer, ForeignKey("categories.id"))
     votes_count = Column(Integer, default=0)
     is_active = Column(Boolean, default=True)
     is_idea = Column(Boolean, default=False)
+    live_url = Column(String, default="")
+    impact_statement = Column(String, default="")
+    architecture_image_url = Column(String, default="")
+    lessons_learned = Column(Text, default="")
 
     category = relationship("Category", back_populates="projects")
     media = relationship("Media", back_populates="project", cascade="all, delete")
@@ -152,40 +232,89 @@ Base.metadata.create_all(bind=engine)
 
 def auto_migrate():
     try:
-        import sqlite3
+        inspector = inspect(engine)
+        if inspector.has_table("profile"):
+            p_cols = [c["name"] for c in inspector.get_columns("profile")]
+            with engine.begin() as conn:
+                if "career_start_year" not in p_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE profile ADD COLUMN career_start_year INTEGER DEFAULT 2021"
+                        )
+                    )
+                if "experience_years" not in p_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE profile ADD COLUMN experience_years INTEGER DEFAULT 5"
+                        )
+                    )
+                if "skills" not in p_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE profile ADD COLUMN skills TEXT DEFAULT 'Python, FastAPI, Django, APIs REST, PostgreSQL, SQLite, Docker, Git, Automatización IA, React Native, JavaScript'"
+                        )
+                    )
+                if "cv_url" not in p_cols:
+                    conn.execute(
+                        text("ALTER TABLE profile ADD COLUMN cv_url TEXT DEFAULT ''")
+                    )
+                if "practices" not in p_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE profile ADD COLUMN practices TEXT DEFAULT 'CI/CD, Clean Architecture, SOLID, Testing TDD'"
+                        )
+                    )
+                if "trajectory" not in p_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE profile ADD COLUMN trajectory TEXT DEFAULT ''"
+                        )
+                    )
 
-        conn = sqlite3.connect("portfolio.db")
-        c = conn.cursor()
-        c.execute("PRAGMA table_info(profile)")
-        p_cols = [col[1] for col in c.fetchall()]
-        if "career_start_year" not in p_cols:
-            c.execute(
-                "ALTER TABLE profile ADD COLUMN career_start_year INTEGER DEFAULT 2021"
-            )
-        if "experience_years" not in p_cols:
-            c.execute(
-                "ALTER TABLE profile ADD COLUMN experience_years INTEGER DEFAULT 5"
-            )
-        if "skills" not in p_cols:
-            c.execute(
-                "ALTER TABLE profile ADD COLUMN skills TEXT DEFAULT 'Python, FastAPI, Django, APIs REST, PostgreSQL, SQLite, Docker, Git, Automatización IA, React Native, JavaScript'"
-            )
-
-        c.execute("PRAGMA table_info(projects)")
-        proj_cols = [col[1] for col in c.fetchall()]
-        if "is_idea" not in proj_cols:
-            c.execute("ALTER TABLE projects ADD COLUMN is_idea BOOLEAN DEFAULT 0")
-        if "image_url" not in proj_cols:
-            c.execute("ALTER TABLE projects ADD COLUMN image_url TEXT DEFAULT ''")
-        conn.commit()
-        conn.close()
+        if inspector.has_table("projects"):
+            proj_cols = [c["name"] for c in inspector.get_columns("projects")]
+            with engine.begin() as conn:
+                if "is_idea" not in proj_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE projects ADD COLUMN is_idea BOOLEAN DEFAULT 0"
+                        )
+                    )
+                if "image_url" not in proj_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE projects ADD COLUMN image_url TEXT DEFAULT ''"
+                        )
+                    )
+                if "live_url" not in proj_cols:
+                    conn.execute(
+                        text("ALTER TABLE projects ADD COLUMN live_url TEXT DEFAULT ''")
+                    )
+                if "impact_statement" not in proj_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE projects ADD COLUMN impact_statement TEXT DEFAULT ''"
+                        )
+                    )
+                if "architecture_image_url" not in proj_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE projects ADD COLUMN architecture_image_url TEXT DEFAULT ''"
+                        )
+                    )
+                if "lessons_learned" not in proj_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE projects ADD COLUMN lessons_learned TEXT DEFAULT ''"
+                        )
+                    )
     except Exception as e:
         print("Auto-migrate note:", e)
 
 
 auto_migrate()
 
-app = FastAPI(title="Portfolio API", docs_url=None, redoc_url=None)
+app = FastAPI(title="Portfolio API")
 
 app.add_middleware(
     CORSMiddleware,
@@ -251,7 +380,7 @@ def login(
     return {"access_token": token, "token_type": "bearer"}
 
 
-# --- ENDPOINTS PÚBLICOS DE PERFIL Y CONTACTO ---
+# --- ENDPOINTS PÚBLICOS DE PERFIL Y PROYECTOS ---
 @app.get("/profile")
 def get_profile(db: Session = Depends(get_db)):
     profile = db.query(Profile).first()
@@ -260,7 +389,28 @@ def get_profile(db: Session = Depends(get_db)):
         db.add(profile)
         db.commit()
         db.refresh(profile)
-    return profile
+    return {
+        "id": profile.id,
+        "full_name": profile.full_name or "Carlos Andrés Corrales Díaz",
+        "headline": profile.headline or "",
+        "bio": profile.bio or "",
+        "avatar_url": profile.avatar_url or "https://github.com/CorralesCarlosA.png",
+        "is_available": profile.is_available
+        if profile.is_available is not None
+        else True,
+        "email": profile.email or "carlos1999corrales@gmail.com",
+        "phone": profile.phone or "+57 3107155767",
+        "linkedin_url": profile.linkedin_url or "",
+        "github_url": profile.github_url or "",
+        "location": profile.location or "Quibdó - Chocó - Colombia",
+        "career_start_year": profile.career_start_year or 2021,
+        "experience_years": profile.experience_years or 5,
+        "skills": profile.skills
+        or "Python:95, FastAPI:90, Django:80, APIs REST:92, PostgreSQL:85, SQLite:88, Docker:70, Git:87",
+        "cv_url": getattr(profile, "cv_url", "") or "",
+        "practices": getattr(profile, "practices", "") or "",
+        "trajectory": getattr(profile, "trajectory", "") or "",
+    }
 
 
 @app.get("/categories")
@@ -270,7 +420,7 @@ def get_categories(db: Session = Depends(get_db)):
 
 @app.get("/projects")
 def get_projects(db: Session = Depends(get_db)):
-    # Solo proyectos activos terminados para clientes
+    # Solo proyectos activos terminados para clientes (is_idea == False)
     projects = (
         db.query(Project)
         .filter(Project.is_active.is_(True), Project.is_idea.is_(False))
@@ -283,14 +433,18 @@ def get_projects(db: Session = Depends(get_db)):
                 "id": p.id,
                 "title": p.title,
                 "description": p.description,
-                "problem_document": p.problem_document,
-                "repository_url": p.repository_url,
+                "problem_document": p.problem_document or "",
+                "repository_url": p.repository_url or "",
                 "image_url": p.image_url or "",
                 "category_id": p.category_id,
                 "category_name": p.category.name if p.category else "",
-                "votes_count": p.votes_count,
+                "votes_count": p.votes_count or 0,
                 "is_active": p.is_active,
                 "is_idea": False,
+                "live_url": p.live_url or "",
+                "impact_statement": p.impact_statement or "",
+                "architecture_image_url": p.architecture_image_url or "",
+                "lessons_learned": p.lessons_learned or "",
                 "media": [
                     {"id": m.id, "file_path": m.file_path, "media_type": m.media_type}
                     for m in p.media
@@ -310,7 +464,7 @@ def get_projects(db: Session = Depends(get_db)):
 
 @app.get("/ideas")
 def get_ideas(db: Session = Depends(get_db)):
-    # Solo ideas de desarrollo activas
+    # Solo ideas de desarrollo activas (is_idea == True)
     ideas = (
         db.query(Project)
         .filter(Project.is_active.is_(True), Project.is_idea.is_(True))
@@ -323,14 +477,18 @@ def get_ideas(db: Session = Depends(get_db)):
                 "id": p.id,
                 "title": p.title,
                 "description": p.description,
-                "problem_document": p.problem_document,
-                "repository_url": p.repository_url,
+                "problem_document": p.problem_document or "",
+                "repository_url": p.repository_url or "",
                 "image_url": p.image_url or "",
                 "category_id": p.category_id,
                 "category_name": p.category.name if p.category else "Innovación",
-                "votes_count": p.votes_count,
+                "votes_count": p.votes_count or 0,
                 "is_active": p.is_active,
                 "is_idea": True,
+                "live_url": p.live_url or "",
+                "impact_statement": p.impact_statement or "",
+                "architecture_image_url": p.architecture_image_url or "",
+                "lessons_learned": p.lessons_learned or "",
                 "media": [
                     {"id": m.id, "file_path": m.file_path, "media_type": m.media_type}
                     for m in p.media
@@ -353,7 +511,7 @@ def vote_project(project_id: int, db: Session = Depends(get_db)):
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
-    project.votes_count += 1
+    project.votes_count = (project.votes_count or 0) + 1
     db.commit()
     return {"votes": project.votes_count}
 
@@ -378,12 +536,30 @@ def send_private_message(
     message: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    project = db.query(Project).filter(Project.id == project_id).first()
+    proj_title = project.title if project else f"Proyecto #{project_id}"
+
     pm = PrivateMessage(
         project_id=project_id, sender_email=sender_email, message=message
     )
     db.add(pm)
     db.commit()
-    return {"status": "Mensaje enviado"}
+
+    profile = db.query(Profile).first()
+    target_email = profile.email if profile and profile.email else DEFAULT_ADMIN_EMAIL
+
+    # Notificación inmediata por correo electrónico
+    send_notification_email(
+        sender_email=sender_email,
+        subject_prefix=f"Mensaje sobre proyecto: '{proj_title}'",
+        message_body=message,
+        target_email=target_email,
+    )
+
+    return {
+        "status": "Mensaje enviado exitosamente",
+        "recipient": target_email,
+    }
 
 
 @app.post("/contact")
@@ -395,18 +571,30 @@ def send_general_contact(
     pm = PrivateMessage(project_id=None, sender_email=sender_email, message=message)
     db.add(pm)
     db.commit()
-    return {"status": "Mensaje de contacto enviado"}
+
+    profile = db.query(Profile).first()
+    target_email = profile.email if profile and profile.email else DEFAULT_ADMIN_EMAIL
+
+    send_notification_email(
+        sender_email=sender_email,
+        subject_prefix="Mensaje de contacto general",
+        message_body=message,
+        target_email=target_email,
+    )
+
+    return {
+        "status": "Mensaje de contacto enviado exitosamente",
+        "recipient": target_email,
+    }
 
 
 # --- ENDPOINTS PANEL ADMIN (RUTAS PROTEGIDAS) ---
-
-
 @app.post("/admin/profile")
 def update_profile(
     full_name: str = Form(...),
     headline: str = Form(...),
     bio: str = Form(...),
-    is_available: bool = Form(True),
+    is_available: str = Form("true"),
     email: str = Form(...),
     phone: str = Form(...),
     linkedin_url: str = Form(...),
@@ -415,6 +603,10 @@ def update_profile(
     career_start_year: Optional[int] = Form(None),
     experience_years: Optional[int] = Form(None),
     skills: Optional[str] = Form(None),
+    cv_url: Optional[str] = Form(None),
+    cv_file: Optional[UploadFile] = File(None),
+    practices: Optional[str] = Form(None),
+    trajectory: Optional[str] = Form(""),
     avatar_url: Optional[str] = Form(None),
     avatar: Optional[UploadFile] = File(None),
     current_user: User = Depends(get_current_user),
@@ -428,7 +620,7 @@ def update_profile(
     profile.full_name = full_name
     profile.headline = headline
     profile.bio = bio
-    profile.is_available = is_available
+    profile.is_available = parse_bool(is_available)
     profile.email = email
     profile.phone = phone
     profile.linkedin_url = linkedin_url
@@ -441,19 +633,58 @@ def update_profile(
         profile.experience_years = experience_years
     if skills is not None:
         profile.skills = skills
-    if avatar_url and avatar_url.strip():
-        profile.avatar_url = avatar_url.strip()
+    if practices is not None:
+        profile.practices = practices
+    if trajectory is not None:
+        profile.trajectory = trajectory.strip()
 
+    # Guardado de avatar subido desde el equipo
     if avatar and avatar.filename:
-        filename = f"profile_{datetime.now().timestamp()}_{avatar.filename}"
+        file_ext = os.path.splitext(avatar.filename)[1].lower() or ".jpg"
+        filename = f"avatar_{int(datetime.utcnow().timestamp())}{file_ext}"
         filepath = os.path.join("uploads", filename)
         with open(filepath, "wb") as buffer:
             shutil.copyfileobj(avatar.file, buffer)
         profile.avatar_url = f"/uploads/{filename}"
+    elif avatar_url is not None and avatar_url.strip():
+        profile.avatar_url = avatar_url.strip()
+
+    # Guardado de CV subido desde el equipo
+    if cv_file and cv_file.filename:
+        file_ext = os.path.splitext(cv_file.filename)[1].lower() or ".pdf"
+        filename = f"cv_{int(datetime.utcnow().timestamp())}{file_ext}"
+        filepath = os.path.join("uploads", filename)
+        with open(filepath, "wb") as buffer:
+            shutil.copyfileobj(cv_file.file, buffer)
+        profile.cv_url = f"/uploads/{filename}"
+    elif cv_url is not None and cv_url.strip():
+        profile.cv_url = cv_url.strip()
 
     db.commit()
     db.refresh(profile)
     return profile
+
+
+@app.get("/profile/cv")
+def download_cv(db: Session = Depends(get_db)):
+    profile = db.query(Profile).first()
+    if not profile or not profile.cv_url:
+        raise HTTPException(status_code=404, detail="CV no disponible")
+
+    cv_path = profile.cv_url.strip()
+
+    # Si es una URL externa (http/https), redirigimos
+    if cv_path.startswith("http://") or cv_path.startswith("https://"):
+        return RedirectResponse(url=cv_path)
+
+    # Si es una ruta local subida en /uploads
+    clean_path = cv_path.lstrip("/")
+    if os.path.exists(clean_path):
+        return FileResponse(clean_path, filename="CV_Carlos_Corrales.pdf")
+
+    raise HTTPException(
+        status_code=404, detail="Archivo de CV no encontrado en el servidor"
+    )
 
 
 @app.get("/admin/projects")
@@ -468,14 +699,18 @@ def admin_get_all_projects(
                 "id": p.id,
                 "title": p.title,
                 "description": p.description,
-                "problem_document": p.problem_document,
-                "repository_url": p.repository_url,
+                "problem_document": p.problem_document or "",
+                "repository_url": p.repository_url or "",
                 "image_url": p.image_url or "",
                 "category_id": p.category_id,
                 "category_name": p.category.name if p.category else "",
-                "votes_count": p.votes_count,
+                "votes_count": p.votes_count or 0,
                 "is_active": p.is_active,
                 "is_idea": p.is_idea,
+                "live_url": p.live_url or "",
+                "impact_statement": p.impact_statement or "",
+                "architecture_image_url": p.architecture_image_url or "",
+                "lessons_learned": p.lessons_learned or "",
                 "media": [
                     {"id": m.id, "file_path": m.file_path, "media_type": m.media_type}
                     for m in p.media
@@ -497,24 +732,52 @@ def admin_get_all_projects(
 def create_project(
     title: str = Form(...),
     description: str = Form(...),
-    repository_url: str = Form(...),
+    repository_url: str = Form(""),
     category_id: int = Form(...),
     problem_document: str = Form(""),
     image_url: Optional[str] = Form(None),
-    is_active: bool = Form(True),
-    is_idea: bool = Form(False),
+    image_file: Optional[UploadFile] = File(None),
+    is_active: str = Form("true"),
+    is_idea: str = Form("false"),
+    live_url: Optional[str] = Form(None),
+    impact_statement: str = Form(""),
+    architecture_image_url: Optional[str] = Form(None),
+    architecture_file: Optional[UploadFile] = File(None),
+    lessons_learned: str = Form(""),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    final_image_url = image_url.strip() if image_url else ""
+    if image_file and image_file.filename:
+        file_ext = os.path.splitext(image_file.filename)[1].lower() or ".png"
+        filename = f"proj_{int(datetime.utcnow().timestamp())}{file_ext}"
+        filepath = os.path.join("uploads", filename)
+        with open(filepath, "wb") as buffer:
+            shutil.copyfileobj(image_file.file, buffer)
+        final_image_url = f"/uploads/{filename}"
+
+    final_arch_url = architecture_image_url.strip() if architecture_image_url else ""
+    if architecture_file and architecture_file.filename:
+        file_ext = os.path.splitext(architecture_file.filename)[1].lower() or ".png"
+        filename = f"arch_{int(datetime.utcnow().timestamp())}{file_ext}"
+        filepath = os.path.join("uploads", filename)
+        with open(filepath, "wb") as buffer:
+            shutil.copyfileobj(architecture_file.file, buffer)
+        final_arch_url = f"/uploads/{filename}"
+
     project = Project(
         title=title,
         description=description,
-        repository_url=repository_url,
-        image_url=image_url.strip() if image_url and image_url.strip() else "",
+        repository_url=repository_url.strip() if repository_url else "",
+        image_url=final_image_url,
         category_id=category_id,
         problem_document=problem_document,
-        is_active=is_active,
-        is_idea=is_idea,
+        is_active=parse_bool(is_active),
+        is_idea=parse_bool(is_idea),
+        live_url=live_url.strip() if live_url else "",
+        impact_statement=impact_statement,
+        architecture_image_url=final_arch_url,
+        lessons_learned=lessons_learned,
     )
     db.add(project)
     db.commit()
@@ -527,27 +790,56 @@ def update_project(
     project_id: int,
     title: str = Form(...),
     description: str = Form(...),
-    repository_url: str = Form(...),
+    repository_url: str = Form(""),
     category_id: int = Form(...),
     problem_document: str = Form(""),
     image_url: Optional[str] = Form(None),
-    is_active: bool = Form(True),
-    is_idea: bool = Form(False),
+    image_file: Optional[UploadFile] = File(None),
+    is_active: str = Form("true"),
+    is_idea: str = Form("false"),
+    live_url: Optional[str] = Form(None),
+    impact_statement: str = Form(""),
+    architecture_image_url: Optional[str] = Form(None),
+    architecture_file: Optional[UploadFile] = File(None),
+    lessons_learned: str = Form(""),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="Proyecto o idea no encontrada")
+
     project.title = title
     project.description = description
-    project.repository_url = repository_url
+    project.repository_url = repository_url.strip() if repository_url else ""
     project.category_id = category_id
     project.problem_document = problem_document
-    project.is_active = is_active
-    project.is_idea = is_idea
-    if image_url is not None:
-        project.image_url = image_url.strip() if image_url.strip() else ""
+    project.is_active = parse_bool(is_active)
+    project.is_idea = parse_bool(is_idea)
+    project.impact_statement = impact_statement
+    project.lessons_learned = lessons_learned
+    project.live_url = live_url.strip() if live_url else ""
+
+    if image_file and image_file.filename:
+        file_ext = os.path.splitext(image_file.filename)[1].lower() or ".png"
+        filename = f"proj_{int(datetime.utcnow().timestamp())}{file_ext}"
+        filepath = os.path.join("uploads", filename)
+        with open(filepath, "wb") as buffer:
+            shutil.copyfileobj(image_file.file, buffer)
+        project.image_url = f"/uploads/{filename}"
+    elif image_url is not None:
+        project.image_url = image_url.strip()
+
+    if architecture_file and architecture_file.filename:
+        file_ext = os.path.splitext(architecture_file.filename)[1].lower() or ".png"
+        filename = f"arch_{int(datetime.utcnow().timestamp())}{file_ext}"
+        filepath = os.path.join("uploads", filename)
+        with open(filepath, "wb") as buffer:
+            shutil.copyfileobj(architecture_file.file, buffer)
+        project.architecture_image_url = f"/uploads/{filename}"
+    elif architecture_image_url is not None:
+        project.architecture_image_url = architecture_image_url.strip()
+
     db.commit()
     db.refresh(project)
     return project
@@ -556,14 +848,14 @@ def update_project(
 @app.put("/admin/projects/{project_id}/status")
 def toggle_project_status(
     project_id: int,
-    is_active: bool = Form(...),
+    is_active: str = Form(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
-    project.is_active = is_active
+    project.is_active = parse_bool(is_active)
     db.commit()
     return {"status": "Estado actualizado", "is_active": project.is_active}
 
@@ -588,7 +880,7 @@ def create_category(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    category = Category(name=name)
+    category = Category(name=name.strip())
     db.add(category)
     db.commit()
     db.refresh(category)
@@ -613,7 +905,7 @@ def delete_category(
 def get_private_messages(
     current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
-    return db.query(PrivateMessage).all()
+    return db.query(PrivateMessage).order_by(PrivateMessage.id.desc()).all()
 
 
 @app.post("/admin/projects/{project_id}/media")

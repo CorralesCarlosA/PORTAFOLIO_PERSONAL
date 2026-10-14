@@ -1,29 +1,68 @@
-import React, { useRef, useState} from 'react';
+import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, View, Image, Pressable, Animated, Linking } from 'react-native';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://backend-portafolio-41qp.onrender.com';
+const getDefaultApiUrl = () => {
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
+  }
+  if (
+    typeof window !== 'undefined' &&
+    window.location &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ) {
+    return 'http://localhost:8000';
+  }
+  return 'https://backend-portafolio-41qp.onrender.com';
+};
+
+const API_URL = getDefaultApiUrl();
+
+const resolveImageUrl = (url) => {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return trimmed;
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
+  if (trimmed.startsWith('/uploads/')) return `${API_URL}${trimmed}`;
+  if (trimmed.startsWith('uploads/')) return `${API_URL}/${trimmed}`;
+  return `https://${trimmed}`;
+};
+
+const openSafeUrl = (url) => {
+  if (!url) return;
+  const trimmed = url.trim();
+  if (!trimmed) return;
+  const targetUrl = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  if (typeof window !== 'undefined' && window.open) {
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  } else {
+    Linking.openURL(targetUrl).catch((err) => console.error("Error al abrir URL:", err));
+  }
+};
 
 export default function ProjectCard({ project, onSelect, onVote }) {
   const [imageError, setImageError] = useState(false);
-
   const scale = useRef(new Animated.Value(1)).current;
 
   if (!project) return null;
 
   const handleHoverIn = () => {
-    Animated.spring(scale, { toValue: 1.03, useNativeDriver: false }).start();
+    Animated.spring(scale, { toValue: 1.02, useNativeDriver: false }).start();
   };
 
   const handleHoverOut = () => {
     Animated.spring(scale, { toValue: 1, useNativeDriver: false }).start();
   };
 
-  const rawUrl = project?.image_url ? project.image_url.trim() : '';
-  const previewImage = (!imageError && rawUrl.length > 0)
-    ? rawUrl
-    : (project?.media && project.media.length > 0 && project.media[0].file_path.startsWith('http'))
-      ? project.media[0].file_path
-      : "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=800&q=80";
+  const rawImage = project?.image_url || (project?.media && project.media.length > 0 ? project.media[0].file_path : '');
+  const resolvedImage = resolveImageUrl(rawImage);
+  const fallbackImage = "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=800&q=80";
+  const displayImage = (!imageError && resolvedImage) ? resolvedImage : fallbackImage;
+
+  const isIdea = Boolean(project.is_idea);
+  const hasLiveUrl = Boolean(project.live_url && project.live_url.trim().length > 0);
+  const hasRepoUrl = Boolean(project.repository_url && project.repository_url.trim().length > 0);
+  const hasArchitecture = Boolean(project.architecture_image_url && project.architecture_image_url.trim().length > 0);
 
   return (
     <Pressable
@@ -33,18 +72,29 @@ export default function ProjectCard({ project, onSelect, onVote }) {
       style={styles.pressableContainer}
     >
       <Animated.View style={[styles.projectCard, { transform: [{ scale }] }]}>
+        {/* IMAGEN DE PORTADA */}
         <View style={styles.cardImageContainer}>
           <Image
-            source={{ uri: previewImage }}
+            source={{ uri: displayImage }}
             style={styles.cardImage}
             resizeMode="cover"
             onError={() => setImageError(true)}
           />
+
+          {/* INSIGNIA DE CATEGORÍA */}
           <View style={styles.categoryBadgeOnCard}>
             <Text style={styles.categoryBadgeText}>{project.category_name || "General"}</Text>
           </View>
+
+          {/* INSIGNIA DE ESTADO: TERMINADO O EN DESARROLLO */}
+          <View style={[styles.statusBadgeOnCard, { backgroundColor: isIdea ? '#1e3a8a' : '#065f46' }]}>
+            <Text style={[styles.statusBadgeText, { color: isIdea ? '#93c5fd' : '#a7f3d0' }]}>
+              {isIdea ? '💡 Idea / Diseño' : '🚀 Proyecto Terminado'}
+            </Text>
+          </View>
         </View>
 
+        {/* CONTENIDO DE LA TARJETA */}
         <View style={styles.cardBody}>
           <Text style={styles.cardTitle}>{project.title}</Text>
           <Text style={styles.cardDesc} numberOfLines={3}>
@@ -59,6 +109,26 @@ export default function ProjectCard({ project, onSelect, onVote }) {
             </View>
           ) : null}
 
+          {/* BADGES DE RECURSOS DISPONIBLES */}
+          <View style={styles.resourceTagsRow}>
+            {hasLiveUrl && (
+              <View style={styles.resourceTagLive}>
+                <Text style={styles.resourceTagLiveText}>🌐 Demo en Vivo</Text>
+              </View>
+            )}
+            {hasArchitecture && (
+              <View style={styles.resourceTagArch}>
+                <Text style={styles.resourceTagArchText}>📐 Diagrama Arq.</Text>
+              </View>
+            )}
+            {project.lessons_learned && project.lessons_learned.trim().length > 0 && (
+              <View style={styles.resourceTagLessons}>
+                <Text style={styles.resourceTagLessonsText}>💡 Retos & Aprendizaje</Text>
+              </View>
+            )}
+          </View>
+
+          {/* TECNOLOGÍAS */}
           <View style={styles.techStackContainer}>
             {(project.technologies || []).map((t, idx) => (
               <View key={idx} style={styles.techTag}>
@@ -67,9 +137,8 @@ export default function ProjectCard({ project, onSelect, onVote }) {
             ))}
           </View>
         </View>
-        {/* TRAYECTORIA CV EN COLUMNA IZQUIERDA (GARANTIZADA) */}
 
-
+        {/* PIE DE TARJETA CON BOTONES DE ACCIÓN VISIBLES */}
         <View style={styles.cardFooter}>
           <Pressable
             style={styles.voteBadge}
@@ -78,25 +147,46 @@ export default function ProjectCard({ project, onSelect, onVote }) {
               onVote && onVote(project.id);
             }}
           >
-            <Text style={styles.voteBadgeText}>Votos: {project.votes_count || 0}</Text>
+            <Text style={styles.voteBadgeText}>⭐ Votos: {project.votes_count || 0}</Text>
           </Pressable>
 
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {project.live_url ? (
+          <View style={styles.actionButtonsContainer}>
+            {/* BOTÓN REPOSITORIO GITHUB */}
+            {hasRepoUrl && (
               <Pressable
-                style={[styles.detailBtn, { backgroundColor: '#10b981' }]}
+                style={styles.repoBtn}
                 onPress={(e) => {
                   e.stopPropagation && e.stopPropagation();
-                  Linking.openURL(project.live_url);
+                  openSafeUrl(project.repository_url);
                 }}
               >
-                <Text style={styles.detailBtnText}>Visitar</Text>
+                <Text style={styles.repoBtnText}>GitHub</Text>
               </Pressable>
-            ) : (
-              <View style={[styles.detailBtn, { backgroundColor: '#334155' }]}>
-                <Text style={[styles.detailBtnText, { color: '#94a3b8' }]}>En desarrollo</Text>
-              </View>
             )}
+
+            {/* BOTÓN PROYECTO EN VIVO / DEMO */}
+            {hasLiveUrl ? (
+              <Pressable
+                style={styles.liveBtn}
+                onPress={(e) => {
+                  e.stopPropagation && e.stopPropagation();
+                  openSafeUrl(project.live_url);
+                }}
+              >
+                <Text style={styles.liveBtnText}>🌐 En Vivo</Text>
+              </Pressable>
+            ) : null}
+
+            {/* BOTÓN VER DETALLES (ABRE MODAL CON ARQUITECTURA, LECCIONES Y COMENTARIOS) */}
+            <Pressable
+              style={styles.detailBtn}
+              onPress={(e) => {
+                e.stopPropagation && e.stopPropagation();
+                onSelect && onSelect(project);
+              }}
+            >
+              <Text style={styles.detailBtnText}>Ver Detalles</Text>
+            </Pressable>
           </View>
         </View>
       </Animated.View>
@@ -106,10 +196,9 @@ export default function ProjectCard({ project, onSelect, onVote }) {
 
 const styles = StyleSheet.create({
   pressableContainer: {
-    // Garantiza exactamente 4 por fila sin sobrepasar el contenedor
     width: '24%',
-    minWidth: 250,
-    maxWidth: 360,
+    minWidth: 260,
+    maxWidth: 380,
     marginVertical: 8,
   },
   projectCard: {
@@ -122,9 +211,8 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     justifyContent: 'space-between',
   },
-
   cardImageContainer: {
-    height: 170,
+    height: 180,
     width: '100%',
     position: 'relative',
     backgroundColor: '#0f172a',
@@ -135,22 +223,36 @@ const styles = StyleSheet.create({
   },
   categoryBadgeOnCard: {
     position: 'absolute',
-    top: 12,
-    left: 12,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    top: 10,
+    left: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.88)',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(56, 189, 248, 0.3)',
   },
   categoryBadgeText: {
     color: '#38bdf8',
     fontSize: 11,
     fontWeight: 'bold',
   },
+  statusBadgeOnCard: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
   cardBody: {
-    padding: 18,
+    padding: 16,
     flex: 1,
   },
   cardTitle: {
@@ -158,11 +260,12 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: 'bold',
     marginBottom: 8,
+    lineHeight: 22,
   },
   cardDesc: {
     color: '#94a3b8',
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
     marginBottom: 10,
   },
   impactBox: {
@@ -170,14 +273,59 @@ const styles = StyleSheet.create({
     borderLeftWidth: 3,
     borderLeftColor: '#10b981',
     paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginBottom: 14,
+    paddingVertical: 6,
+    marginBottom: 10,
     borderRadius: 4,
   },
   impactText: {
-    color: '#10b981',
+    color: '#34d399',
     fontSize: 12,
     fontWeight: '600',
+  },
+  resourceTagsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  resourceTagLive: {
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.4)',
+  },
+  resourceTagLiveText: {
+    color: '#6ee7b7',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  resourceTagArch: {
+    backgroundColor: 'rgba(56, 189, 248, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.3)',
+  },
+  resourceTagArchText: {
+    color: '#7dd3fc',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  resourceTagLessons: {
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.3)',
+  },
+  resourceTagLessonsText: {
+    color: '#fcd34d',
+    fontSize: 10,
+    fontWeight: 'bold',
   },
   techStackContainer: {
     flexDirection: 'row',
@@ -189,9 +337,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#0f172a',
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: 6,
-    gap: 4,
   },
   techName: {
     color: '#cbd5e1',
@@ -199,37 +346,68 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    flexDirection: 'column',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: '#334155',
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
   },
   voteBadge: {
     backgroundColor: '#0f172a',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: '#334155',
+    alignSelf: 'flex-start',
   },
   voteBadgeText: {
-    color: '#10b981',
-    fontSize: 12,
+    color: '#fbbf24',
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  actionButtonsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    alignItems: 'center',
+  },
+  repoBtn: {
+    backgroundColor: '#334155',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#475569',
+  },
+  repoBtnText: {
+    color: '#e2e8f0',
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  liveBtn: {
+    backgroundColor: '#059669',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 6,
+  },
+  liveBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
     fontWeight: 'bold',
   },
   detailBtn: {
-    backgroundColor: '#38bdf8',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
+    backgroundColor: '#0284c7',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 6,
+    marginLeft: 'auto',
   },
   detailBtnText: {
-    color: '#0f172a',
-    fontSize: 12,
+    color: '#ffffff',
+    fontSize: 11,
     fontWeight: 'bold',
   },
 });

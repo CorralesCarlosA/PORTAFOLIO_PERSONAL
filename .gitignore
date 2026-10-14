@@ -28,3 +28,5 @@ pruebas.py
 .env
 .env.*
 !.env.example
+
+PORTAFOLIO.txt
