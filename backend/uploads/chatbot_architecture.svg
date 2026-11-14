@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgChat" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="480" rx="16" fill="url(#bgChat)"/>
+  <rect x="0.5" y="0.5" width="799" height="479" rx="16" fill="none" stroke="#6366f1" stroke-width="1" stroke-opacity="0.3"/>
+
+  <rect x="0" y="0" width="800" height="44" rx="16" fill="#0f172a"/>
+  <circle cx="24" cy="22" r="5" fill="#ef4444"/>
+  <circle cx="42" cy="22" r="5" fill="#f59e0b"/>
+  <circle cx="60" cy="22" r="5" fill="#10b981"/>
+  <text x="84" y="26" fill="#c7d2fe" font-family="monospace, sans-serif" font-size="12">Chatbot de Atención Ciudadana — Django + Claude &amp; OpenAI APIs</text>
+
+  <!-- Visualizador de Chat -->
+  <rect x="24" y="60" width="752" height="350" rx="8" fill="#111827" stroke="#4f46e5" stroke-width="1.2"/>
+
+  <!-- Mensaje Usuario -->
+  <rect x="42" y="80" width="500" height="56" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="58" y="102" fill="#38bdf8" font-family="-apple-system, sans-serif" font-size="11" font-weight="bold">Ciudadano:</text>
+  <text x="58" y="122" fill="#f8fafc" font-family="-apple-system, sans-serif" font-size="12">¿Dónde puedo radicar una solicitud de subsidio agrícola y cuáles son los requisitos?</text>
+
+  <!-- Mensaje Bot (Claude / OpenAI) -->
+  <rect x="234" y="150" width="520" height="96" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2"/>
+  <text x="250" y="172" fill="#a78bfa" font-family="-apple-system, sans-serif" font-size="11" font-weight="bold">Asistente Ciudadano (Claude API + Contexto Django):</text>
+  <text x="250" y="192" fill="#e0e7ff" font-family="-apple-system, sans-serif" font-size="12">Puedes radicarla en la ventanilla única virtual municipal o en la Secretaría de Agricultura.</text>
+  <text x="250" y="210" fill="#e0e7ff" font-family="-apple-system, sans-serif" font-size="12">Requisitos: Cédula de ciudadanía, certificado de posesión o tenencia del predio y RUV.</text>
+  <text x="250" y="230" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="10">Historial persistido en base de datos · Contexto gestionado en solicitudes stateless</text>
+
+  <!-- Panel Técnico Inferior -->
+  <rect x="42" y="260" width="714" height="130" rx="6" fill="#090d16" stroke="#3730a3" stroke-width="1"/>
+  <text x="58" y="286" fill="#a5b4fc" font-family="monospace, sans-serif" font-size="12">[BACKEND ARCHITECTURE] Django REST + Anthropic Claude &amp; OpenAI API Gateway</text>
+  <text x="58" y="310" fill="#94a3b8" font-family="monospace, sans-serif" font-size="11">• Manejo de prompts estructurados y control de temperatura</text>
+  <text x="58" y="332" fill="#94a3b8" font-family="monospace, sans-serif" font-size="11">• Pruebas unitarias automatizadas con unittest y pytest</text>
+  <text x="58" y="354" fill="#34d399" font-family="monospace, sans-serif" font-size="11">• Validación de respuestas y tolerancia a fallos en llamadas a APIs de LLMs</text>
+
+  <rect x="24" y="426" width="752" height="40" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+  <text x="42" y="450" fill="#64748b" font-family="monospace, sans-serif" font-size="11">Stack: Python · Django · API de Claude (Anthropic) · API de OpenAI · pytest</text>
+</svg>

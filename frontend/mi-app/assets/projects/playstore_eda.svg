@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgPlay" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="480" rx="16" fill="url(#bgPlay)"/>
+  <rect x="0.5" y="0.5" width="799" height="479" rx="16" fill="none" stroke="#10b981" stroke-width="1" stroke-opacity="0.3"/>
+
+  <rect x="0" y="0" width="800" height="44" rx="16" fill="#0f172a"/>
+  <circle cx="24" cy="22" r="5" fill="#ef4444"/>
+  <circle cx="42" cy="22" r="5" fill="#f59e0b"/>
+  <circle cx="60" cy="22" r="5" fill="#10b981"/>
+  <text x="84" y="26" fill="#a7f3d0" font-family="monospace, sans-serif" font-size="12">Análisis de Datos — Google Play Store Analytics [Python &amp; Pandas EDA]</text>
+
+  <!-- Panel de Métricas -->
+  <rect x="24" y="60" width="752" height="350" rx="8" fill="#0f172a" stroke="#059669" stroke-width="1.2"/>
+
+  <!-- Barras de Estadísticas -->
+  <rect x="42" y="80" width="220" height="110" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="1"/>
+  <text x="58" y="106" fill="#34d399" font-family="monospace, sans-serif" font-size="11" font-weight="bold">DATASET PROCESADO</text>
+  <text x="58" y="136" fill="#f8fafc" font-family="-apple-system, sans-serif" font-size="18" font-weight="900">Catálogo Play Store</text>
+  <text x="58" y="160" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">Limpieza con Pandas &amp; NumPy</text>
+
+  <rect x="280" y="80" width="220" height="110" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
+  <text x="296" y="106" fill="#38bdf8" font-family="monospace, sans-serif" font-size="11" font-weight="bold">ANÁLISIS DE OUTLIERS</text>
+  <text x="296" y="136" fill="#f8fafc" font-family="-apple-system, sans-serif" font-size="18" font-weight="900">Ratings &amp; Descargas</text>
+  <text x="296" y="160" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">Tratamiento de valores atípicos</text>
+
+  <rect x="520" y="80" width="236" height="110" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="1"/>
+  <text x="536" y="106" fill="#fbbf24" font-family="monospace, sans-serif" font-size="11" font-weight="bold">DISTRIBUCIÓN</text>
+  <text x="536" y="136" fill="#f8fafc" font-family="-apple-system, sans-serif" font-size="18" font-weight="900">Categorías &amp; Precios</text>
+  <text x="536" y="160" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">Correlación descargas vs precio</text>
+
+  <!-- Consola de Resultados -->
+  <rect x="42" y="210" width="714" height="180" rx="6" fill="#090d16" stroke="#047857" stroke-width="1"/>
+  <text x="58" y="238" fill="#10b981" font-family="monospace, sans-serif" font-size="12"># Pipeline de Exploración y Limpieza de Datos (EDA)</text>
+  <text x="58" y="264" fill="#38bdf8" font-family="monospace, sans-serif" font-size="12">df['Installs'] = df['Installs'].str.replace('+', '').str.replace(',', '').astype(int)</text>
+  <text x="58" y="290" fill="#38bdf8" font-family="monospace, sans-serif" font-size="12">df['Price'] = df['Price'].str.replace('$', '').astype(float)</text>
+  <text x="58" y="316" fill="#f59e0b" font-family="monospace, sans-serif" font-size="12">[RESULTADO] Categorías líderes en descargas identificadas · Detección de patrones de monetización</text>
+  <text x="58" y="342" fill="#94a3b8" font-family="monospace, sans-serif" font-size="11">Limpieza reproducible documentada en Jupyter Notebook / Python scripts</text>
+
+  <rect x="24" y="426" width="752" height="40" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+  <text x="42" y="450" fill="#64748b" font-family="monospace, sans-serif" font-size="11">Stack: Python · Pandas · NumPy · Análisis Exploratorio de Datos (EDA)</text>
+</svg>

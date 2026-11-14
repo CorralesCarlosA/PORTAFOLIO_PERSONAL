@@ -114,16 +114,16 @@ class Profile(Base):
     full_name = Column(String, default="Carlos Andres Corrales Diaz")
     headline = Column(
         String,
-        default="Ingeniería de sistemas | Desarrollador Python & Backend | APIs REST ꞏ Automatización IA",
+        default="Ingeniería de Sistemas | Desarrollador Backend Python | APIs REST ꞏ Automatización IA",
     )
     bio = Column(
         Text,
-        default="Especialista en desarrollo backend con Python, diseño y construcción de APIs RESTful de alto rendimiento, arquitecturas escalables, gestión de bases de datos relacionales y automatización inteligente con Inteligencia Artificial.",
+        default="Desarrollador enfocado en desarrollo backend con Python, diseño y construcción de APIs RESTful, arquitecturas modulares, gestión de bases de datos relacionales y automatización con Inteligencia Artificial.",
     )
     avatar_url = Column(String, default="https://github.com/CorralesCarlosA.png")
     is_available = Column(Boolean, default=True)
     email = Column(String, default="carlos1999corrales@gmail.com")
-    phone = Column(String, default="+57 3107155767")
+    phone = Column(String, default="+57 310 715 5767")
     linkedin_url = Column(
         String,
         default="https://www.linkedin.com/in/carlos-andres-corrales-diaz-0425aa3b0/",
@@ -132,17 +132,17 @@ class Profile(Base):
         String, default="https://github.com/CorralesCarlosA?tab=repositories"
     )
     location = Column(String, default="Quibdó - Chocó - Colombia")
-    career_start_year = Column(Integer, default=2021)
-    experience_years = Column(Integer, default=5)
+    career_start_year = Column(Integer, default=2022)
+    experience_years = Column(Integer, default=3)
     skills = Column(
         Text,
-        default="Python, FastAPI, Django, APIs REST, PostgreSQL, SQLite, Docker, Git, Automatización IA, React Native, JavaScript",
+        default="Python, FastAPI, Django REST Framework, APIs RESTful, PostgreSQL, SQLite, Git, Automatización IA, React Native, JavaScript",
     )
     cv_url = Column(String, default="")
     practices = Column(Text, default="CI/CD, Clean Architecture, SOLID, Testing TDD")
     trajectory = Column(
         Text,
-        default="A lo largo de mi carrera, he liderado el diseño y desarrollo de múltiples plataformas tecnológicas, enfocándome en la escalabilidad, mantenibilidad y la entrega de valor al negocio. He enfrentado desafíos que van desde la modernización de sistemas monolíticos hasta la integración de arquitecturas basadas en eventos y agentes de inteligencia artificial.",
+        default="Desarrollo de software continuo desde 2022, enfocado en la construcción de arquitecturas backend confiables, diseño de APIs RESTful y optimización de flujos de datos e integración con inteligencia artificial.",
     )
 
 
@@ -239,19 +239,19 @@ def auto_migrate():
                 if "career_start_year" not in p_cols:
                     conn.execute(
                         text(
-                            "ALTER TABLE profile ADD COLUMN career_start_year INTEGER DEFAULT 2021"
+                            "ALTER TABLE profile ADD COLUMN career_start_year INTEGER DEFAULT 2022"
                         )
                     )
                 if "experience_years" not in p_cols:
                     conn.execute(
                         text(
-                            "ALTER TABLE profile ADD COLUMN experience_years INTEGER DEFAULT 5"
+                            "ALTER TABLE profile ADD COLUMN experience_years INTEGER DEFAULT 3"
                         )
                     )
                 if "skills" not in p_cols:
                     conn.execute(
                         text(
-                            "ALTER TABLE profile ADD COLUMN skills TEXT DEFAULT 'Python, FastAPI, Django, APIs REST, PostgreSQL, SQLite, Docker, Git, Automatización IA, React Native, JavaScript'"
+                            "ALTER TABLE profile ADD COLUMN skills TEXT DEFAULT 'Python, FastAPI, Django REST Framework, APIs RESTful, PostgreSQL, SQLite, Git, Automatización IA, React Native, JavaScript'"
                         )
                     )
                 if "cv_url" not in p_cols:
@@ -267,7 +267,7 @@ def auto_migrate():
                 if "trajectory" not in p_cols:
                     conn.execute(
                         text(
-                            "ALTER TABLE profile ADD COLUMN trajectory TEXT DEFAULT ''"
+                            "ALTER TABLE profile ADD COLUMN trajectory TEXT DEFAULT 'Desarrollo de software continuo desde 2022, enfocado en la construcción de arquitecturas backend confiables, diseño de APIs RESTful y optimización de flujos de datos e integración con inteligencia artificial.'"
                         )
                     )
 
@@ -392,24 +392,26 @@ def get_profile(db: Session = Depends(get_db)):
     return {
         "id": profile.id,
         "full_name": profile.full_name or "Carlos Andrés Corrales Díaz",
-        "headline": profile.headline or "",
-        "bio": profile.bio or "",
+        "headline": profile.headline
+        or "Ingeniería de Sistemas | Desarrollador Backend Python | APIs REST ꞏ Automatización IA",
+        "bio": profile.bio
+        or "Desarrollador enfocado en desarrollo backend con Python, diseño y construcción de APIs RESTful, arquitecturas modulares, gestión de bases de datos relacionales y automatización con Inteligencia Artificial.",
         "avatar_url": profile.avatar_url or "https://github.com/CorralesCarlosA.png",
         "is_available": profile.is_available
         if profile.is_available is not None
         else True,
         "email": profile.email or "carlos1999corrales@gmail.com",
-        "phone": profile.phone or "+57 3107155767",
-        "linkedin_url": profile.linkedin_url or "",
-        "github_url": profile.github_url or "",
+        "phone": profile.phone or "+57 310 715 5767",
+        "linkedin_url": profile.linkedin_url or "https://www.linkedin.com/in/carlos-andres-corrales-diaz-0425aa3b0/",
+        "github_url": profile.github_url or "https://github.com/CorralesCarlosA?tab=repositories",
         "location": profile.location or "Quibdó - Chocó - Colombia",
-        "career_start_year": profile.career_start_year or 2021,
-        "experience_years": profile.experience_years or 5,
+        "career_start_year": profile.career_start_year or 2022,
+        "experience_years": profile.experience_years or 3,
         "skills": profile.skills
-        or "Python:95, FastAPI:90, Django:80, APIs REST:92, PostgreSQL:85, SQLite:88, Docker:70, Git:87",
+        or "Python, FastAPI, Django REST Framework, APIs RESTful, PostgreSQL, SQLite, Git, Automatización IA, React Native, JavaScript",
         "cv_url": getattr(profile, "cv_url", "") or "",
-        "practices": getattr(profile, "practices", "") or "",
-        "trajectory": getattr(profile, "trajectory", "") or "",
+        "practices": getattr(profile, "practices", "") or "CI/CD, Clean Architecture, SOLID, Testing TDD",
+        "trajectory": getattr(profile, "trajectory", "") or "Desarrollo de software continuo desde 2022, enfocado en la construcción de arquitecturas backend confiables, diseño de APIs RESTful y optimización de flujos de datos e integración con inteligencia artificial.",
     }
 
 
@@ -668,23 +670,30 @@ def update_profile(
 @app.get("/profile/cv")
 def download_cv(db: Session = Depends(get_db)):
     profile = db.query(Profile).first()
-    if not profile or not profile.cv_url:
-        raise HTTPException(status_code=404, detail="CV no disponible")
+    if profile and profile.cv_url:
+        cv_path = profile.cv_url.strip()
+        if cv_path.startswith("http://") or cv_path.startswith("https://"):
+            return RedirectResponse(url=cv_path)
+        clean_path = cv_path.lstrip("/")
+        if os.path.exists(clean_path):
+            return FileResponse(clean_path, filename="CV_Carlos_Corrales.pdf")
 
-    cv_path = profile.cv_url.strip()
+    # Si hay algún PDF subido en uploads/
+    uploads_dir = "uploads"
+    if os.path.exists(uploads_dir):
+        for f in os.listdir(uploads_dir):
+            if f.lower().endswith(".pdf"):
+                return FileResponse(os.path.join(uploads_dir, f), filename="CV_Carlos_Corrales.pdf")
 
-    # Si es una URL externa (http/https), redirigimos
-    if cv_path.startswith("http://") or cv_path.startswith("https://"):
-        return RedirectResponse(url=cv_path)
+    # Si no hay archivo subido aún, redirige al perfil de GitHub / LinkedIn
+    target_fallback = (profile.linkedin_url if profile and profile.linkedin_url else "https://github.com/CorralesCarlosA")
+    return RedirectResponse(url=target_fallback)
 
-    # Si es una ruta local subida en /uploads
-    clean_path = cv_path.lstrip("/")
-    if os.path.exists(clean_path):
-        return FileResponse(clean_path, filename="CV_Carlos_Corrales.pdf")
 
-    raise HTTPException(
-        status_code=404, detail="Archivo de CV no encontrado en el servidor"
-    )
+@app.get("/profile/csv")
+def download_csv_alias(db: Session = Depends(get_db)):
+    return download_cv(db=db)
+
 
 
 @app.get("/admin/projects")

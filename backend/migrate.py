@@ -17,7 +17,7 @@ def run_migration():
         c.execute("ALTER TABLE profile ADD COLUMN experience_years INTEGER DEFAULT 5")
     if "skills" not in cols:
         c.execute(
-            "ALTER TABLE profile ADD COLUMN skills TEXT DEFAULT 'Python, FastAPI, Django, APIs REST, PostgreSQL, SQLite, Docker, Git, Automatización IA, React Native, JavaScript'"
+            "ALTER TABLE profile ADD COLUMN skills TEXT DEFAULT 'Python, Django REST Framework, FastAPI, APIs REST, PostgreSQL, SQLite, Git, Automatización IA, React Native, JavaScript'"
         )
 
     # 2. Migrar tabla projects para soportar is_idea e image_url
@@ -66,17 +66,17 @@ def run_migration():
     """,
         (
             "Carlos Andres Corrales Diaz",
-            "Ingeniería de sistemas | Desarrollador Python & Backend | APIs REST ꞏ Automatización IA",
-            "Especialista en desarrollo backend con Python, diseño y construcción de APIs RESTful de alto rendimiento, arquitecturas escalables, gestión de bases de datos relacionales y automatización inteligente con Inteligencia Artificial.",
+            "Ingeniería de Sistemas | Desarrollador Backend Python | APIs REST ꞏ Automatización IA",
+            "Desarrollador enfocado en desarrollo backend con Python, diseño y construcción de APIs RESTful, arquitecturas modulares, gestión de bases de datos relacionales y automatización con Inteligencia Artificial.",
             "https://github.com/CorralesCarlosA.png",
             "carlosandrescorralesdiaz@gmail.com",
-            "+57 3107155767",
-            "https://linkedin.com/",
+            "+57 310 715 5767",
+            "https://www.linkedin.com/in/carlos-andres-corrales-diaz-0425aa3b0/",
             "https://github.com/CorralesCarlosA?tab=repositories",
             "Quibdó - Chocó - Colombia",
-            2021,
-            5,
-            "Python, FastAPI, Django, APIs REST, PostgreSQL, SQLite, Docker, Git, Automatización IA, React Native, JavaScript",
+            2022,
+            3,
+            "Python, FastAPI, Django REST Framework, APIs RESTful, PostgreSQL, SQLite, Git, Automatización IA, React Native, JavaScript",
         ),
     )
 
@@ -86,18 +86,20 @@ def run_migration():
     if not idea_exists:
         c.execute(
             """
-            INSERT INTO projects (title, description, problem_document, repository_url, category_id, votes_count, is_active, is_idea)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO projects (title, description, problem_document, repository_url, category_id, votes_count, is_active, is_idea, image_url, architecture_image_url)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
             (
                 "Plataforma de Agentes de IA para Auditoría Automatizada de Código",
                 "Sistema distribuido que analiza repositorios en tiempo real usando LLMs para detectar vulnerabilidades de seguridad y proponer correcciones automáticas.",
-                "Problema: Las revisiones manuales de seguridad toman horas y dejan pasar vectores críticos. Solución: Un pipeline backend en FastAPI con modelos locales que auditan commits y pull requests en milisegundos.",
+                "Problema: Las revisiones manuales de seguridad consumen tiempo valioso y pueden pasar por alto vulnerabilidades complejas. Solución: Un pipeline backend en FastAPI con análisis estático AST y modelos locales que auditan commits y pull requests de manera continua y estructurada.",
                 "https://github.com/CorralesCarlosA?tab=repositories",
                 1,
-                12,
+                0,
                 1,
                 1,
+                "/uploads/ai_audit_architecture.svg",
+                "/uploads/ai_audit_architecture.svg",
             ),
         )
 

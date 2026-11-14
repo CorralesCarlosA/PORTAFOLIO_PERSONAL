@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgTask" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="480" rx="16" fill="url(#bgTask)"/>
+  <rect x="0.5" y="0.5" width="799" height="479" rx="16" fill="none" stroke="#334155" stroke-width="1"/>
+
+  <rect x="0" y="0" width="800" height="44" rx="16" fill="#0f172a"/>
+  <rect x="0" y="32" width="800" height="12" fill="#0f172a"/>
+  <line x1="0" y1="44" x2="800" y2="44" stroke="#1e293b" stroke-width="1.5"/>
+
+  <circle cx="24" cy="22" r="5" fill="#ef4444"/>
+  <circle cx="42" cy="22" r="5" fill="#f59e0b"/>
+  <circle cx="60" cy="22" r="5" fill="#10b981"/>
+
+  <text x="84" y="26" fill="#94a3b8" font-family="monospace, sans-serif" font-size="12">Swagger UI — Django REST Framework [Task Management REST API]</text>
+  <rect x="660" y="12" width="120" height="20" rx="4" fill="#1e293b" stroke="#10b981" stroke-width="0.8"/>
+  <text x="670" y="26" fill="#10b981" font-family="monospace, sans-serif" font-size="10" font-weight="bold">JWT Auth 🔒</text>
+
+  <!-- Endpoint 1 -->
+  <rect x="24" y="60" width="752" height="180" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="1.5"/>
+  <rect x="24" y="60" width="752" height="40" rx="8" fill="#064e3b" fill-opacity="0.4"/>
+  <rect x="38" y="69" width="54" height="22" rx="4" fill="#10b981"/>
+  <text x="48" y="84" fill="#022c22" font-family="-apple-system, sans-serif" font-size="12" font-weight="900">POST</text>
+  <text x="104" y="85" fill="#f8fafc" font-family="monospace, sans-serif" font-size="13" font-weight="bold">/api/v1/auth/jwt/create/</text>
+  <text x="360" y="84" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">Emisión de tokens Access y Refresh validados</text>
+
+  <rect x="42" y="112" width="716" height="114" rx="6" fill="#090d16" stroke="#334155" stroke-width="1"/>
+  <text x="58" y="136" fill="#38bdf8" font-family="monospace, sans-serif" font-size="12">"access"<tspan fill="#e2e8f0">: </tspan><tspan fill="#34d399">"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."</tspan></text>
+  <text x="58" y="158" fill="#38bdf8" font-family="monospace, sans-serif" font-size="12">"refresh"<tspan fill="#e2e8f0">: </tspan><tspan fill="#34d399">"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."</tspan></text>
+  <text x="58" y="180" fill="#38bdf8" font-family="monospace, sans-serif" font-size="12">"role"<tspan fill="#e2e8f0">: </tspan><tspan fill="#f59e0b">"developer_admin"</tspan><tspan fill="#e2e8f0">, </tspan><tspan fill="#38bdf8">"is_active"</tspan><tspan fill="#e2e8f0">: </tspan><tspan fill="#a78bfa">true</tspan></text>
+  <text x="58" y="202" fill="#94a3b8" font-family="monospace, sans-serif" font-size="11">Pruebas automatizadas con Postman · Cobertura de códigos de estado HTTP 200, 201, 401, 403</text>
+
+  <!-- Endpoint 2 -->
+  <rect x="24" y="254" width="752" height="100" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2"/>
+  <rect x="24" y="254" width="752" height="40" rx="8" fill="#0369a1" fill-opacity="0.3"/>
+  <rect x="38" y="263" width="50" height="22" rx="4" fill="#0284c7"/>
+  <text x="49" y="278" fill="#ffffff" font-family="-apple-system, sans-serif" font-size="12" font-weight="900">GET</text>
+  <text x="100" y="279" fill="#f8fafc" font-family="monospace, sans-serif" font-size="13" font-weight="bold">/api/v1/tasks/</text>
+  <text x="240" y="278" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">CRUD completo de tareas con filtrado por estado, prioridad y asignación</text>
+  <text x="42" y="325" fill="#cbd5e1" font-family="monospace, sans-serif" font-size="12">PostgreSQL ORM · Paginación y permisos de usuario por Roles</text>
+
+  <!-- Footer bar -->
+  <rect x="24" y="426" width="752" height="40" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+  <text x="42" y="450" fill="#64748b" font-family="monospace, sans-serif" font-size="11">Stack: Python · Django REST Framework · PostgreSQL · JWT · Swagger/OpenAPI · Postman</text>
+</svg>

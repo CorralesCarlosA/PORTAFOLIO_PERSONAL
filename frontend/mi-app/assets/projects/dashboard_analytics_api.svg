@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0f1d"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="cardGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="800" height="480" rx="16" fill="url(#bgGrad2)"/>
+  <rect x="0.5" y="0.5" width="799" height="479" rx="16" fill="none" stroke="#334155" stroke-width="1"/>
+
+  <!-- Window Header -->
+  <rect x="0" y="0" width="800" height="44" rx="16" fill="#0f172a"/>
+  <rect x="0" y="32" width="800" height="12" fill="#0f172a"/>
+  <line x1="0" y1="44" x2="800" y2="44" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- Window dots -->
+  <circle cx="24" cy="22" r="5" fill="#ef4444"/>
+  <circle cx="42" cy="22" r="5" fill="#f59e0b"/>
+  <circle cx="60" cy="22" r="5" fill="#10b981"/>
+
+  <text x="84" y="26" fill="#94a3b8" font-family="monospace, -apple-system, sans-serif" font-size="12">FastAPI / Django REST — Finanzas &amp; Analítica [Backend Service]</text>
+  <rect x="660" y="12" width="120" height="20" rx="4" fill="#1e293b" stroke="#10b981" stroke-width="0.8"/>
+  <text x="672" y="26" fill="#10b981" font-family="monospace, sans-serif" font-size="10" font-weight="bold">JWT Bearer 🔒</text>
+
+  <!-- Endpoint GET -->
+  <rect x="24" y="60" width="752" height="300" rx="8" fill="url(#cardGrad2)" stroke="#38bdf8" stroke-width="1.5"/>
+  <rect x="24" y="60" width="752" height="42" rx="8" fill="#0369a1" fill-opacity="0.3"/>
+  <line x1="24" y1="102" x2="776" y2="102" stroke="#38bdf8" stroke-width="1"/>
+
+  <rect x="38" y="70" width="54" height="22" rx="4" fill="#0284c7"/>
+  <text x="49" y="85" fill="#ffffff" font-family="-apple-system, sans-serif" font-size="12" font-weight="900">GET</text>
+
+  <text x="104" y="86" fill="#f8fafc" font-family="monospace, sans-serif" font-size="14" font-weight="bold">/api/v1/analytics/financial-kpis</text>
+  <text x="410" y="85" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">Agregación en tiempo real y conversión multimoneda</text>
+
+  <rect x="684" y="71" width="78" height="20" rx="4" fill="#10b981" fill-opacity="0.2" stroke="#10b981" stroke-width="1"/>
+  <text x="696" y="85" fill="#34d399" font-family="monospace, sans-serif" font-size="11" font-weight="bold">200 OK</text>
+
+  <text x="42" y="126" fill="#cbd5e1" font-family="-apple-system, sans-serif" font-size="11" font-weight="bold" letter-spacing="0.5">PAYLOAD DE RESPUESTA (Tiempo de Ejecución SQL: 18.2ms):</text>
+
+  <!-- JSON Code Window -->
+  <rect x="42" y="136" width="716" height="208" rx="6" fill="#090d16" stroke="#334155" stroke-width="1"/>
+
+  <text x="58" y="162" fill="#94a3b8" font-family="monospace, sans-serif" font-size="12">{</text>
+  <text x="78" y="184" fill="#38bdf8" font-family="monospace, sans-serif" font-size="12">"periodo"<tspan fill="#e2e8f0">: </tspan><tspan fill="#34d399">"2026-Q1"</tspan><tspan fill="#e2e8f0">,</tspan></text>
+  <text x="78" y="206" fill="#38bdf8" font-family="monospace, sans-serif" font-size="12">"total_revenue_usd"<tspan fill="#e2e8f0">: </tspan><tspan fill="#f59e0b">248900.50</tspan><tspan fill="#e2e8f0">,</tspan></text>
+  <text x="78" y="228" fill="#38bdf8" font-family="monospace, sans-serif" font-size="12">"transacciones_auditadas"<tspan fill="#e2e8f0">: </tspan><tspan fill="#f59e0b">18420</tspan><tspan fill="#e2e8f0">,</tspan></text>
+  <text x="78" y="250" fill="#38bdf8" font-family="monospace, sans-serif" font-size="12">"resumen_divisas"<tspan fill="#e2e8f0">: {</tspan></text>
+  <text x="98" y="272" fill="#38bdf8" font-family="monospace, sans-serif" font-size="12">"USD"<tspan fill="#e2e8f0">: </tspan><tspan fill="#f59e0b">142000.00</tspan><tspan fill="#e2e8f0">, </tspan><tspan fill="#38bdf8">"COP"</tspan><tspan fill="#e2e8f0">: </tspan><tspan fill="#f59e0b">425000000.00</tspan><tspan fill="#e2e8f0">, </tspan><tspan fill="#38bdf8">"tasa_actualizada"</tspan><tspan fill="#e2e8f0">: </tspan><tspan fill="#a78bfa">true</tspan></text>
+  <text x="78" y="294" fill="#e2e8f0" font-family="monospace, sans-serif" font-size="12">},</text>
+  <text x="78" y="316" fill="#38bdf8" font-family="monospace, sans-serif" font-size="12">"cache_status"<tspan fill="#e2e8f0">: </tspan><tspan fill="#34d399">"HIT (TTL: 300s)"</tspan></text>
+  <text x="58" y="334" fill="#94a3b8" font-family="monospace, sans-serif" font-size="12">}</text>
+
+  <!-- Endpoint 2 -->
+  <rect x="24" y="372" width="752" height="42" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="1"/>
+  <rect x="38" y="382" width="58" height="22" rx="4" fill="#10b981"/>
+  <text x="49" y="397" fill="#022c22" font-family="-apple-system, sans-serif" font-size="12" font-weight="900">POST</text>
+  <text x="108" y="397" fill="#f8fafc" font-family="monospace, sans-serif" font-size="13" font-weight="bold">/api/v1/analytics/reports/export-csv</text>
+  <text x="450" y="397" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">Generación asíncrona de reportes ejecutivos</text>
+
+  <rect x="24" y="426" width="752" height="40" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+  <text x="42" y="450" fill="#64748b" font-family="monospace, sans-serif" font-size="11">Stack Backend: Python · FastAPI · SQLAlchemy · PostgreSQL · Agregaciones SQL</text>
+</svg>

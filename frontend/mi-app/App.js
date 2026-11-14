@@ -39,8 +39,15 @@ const resolveImageUrl = (url) => {
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
   if (trimmed.startsWith('/uploads/')) return `${API_URL}${trimmed}`;
   if (trimmed.startsWith('uploads/')) return `${API_URL}/${trimmed}`;
-  return `https://${trimmed}`;
+  if (trimmed.startsWith('/assets/') || trimmed.startsWith('assets/')) {
+    return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  }
+  if (trimmed.endsWith('.svg') || trimmed.endsWith('.png') || trimmed.endsWith('.jpg') || trimmed.endsWith('.webp')) {
+    return `${API_URL}/uploads/${trimmed.replace(/^\/+/, '')}`;
+  }
+  return `${API_URL}/uploads/${trimmed.replace(/^\/+/, '')}`;
 };
+
 
 const openSafeUrl = (url) => {
   if (!url) return;
@@ -229,8 +236,8 @@ export default function App() {
       setEditLinkedin(data.linkedin_url || '');
       setEditGithub(data.github_url || '');
       setEditLocation(data.location || '');
-      setEditCareerStartYear((data.career_start_year || 2021).toString());
-      setEditExperienceYears((data.experience_years || 5).toString());
+      setEditCareerStartYear((data.career_start_year || 2022).toString());
+      setEditExperienceYears((data.experience_years || 3).toString());
       setEditSkills(data.skills || '');
       setEditPractices(data.practices || '');
       setEditTrajectory(data.trajectory || '');
@@ -460,14 +467,15 @@ export default function App() {
       input.onchange = (e) => {
         const file = e.target.files[0];
         if (file) {
+          const previewUrl = URL.createObjectURL(file);
           if (isEditing) {
             setSelectedEditImageFile(file);
-            setEditItemImageUrl(file.name);
+            setEditItemImageUrl(previewUrl);
           } else {
             setSelectedProjectImageFile(file);
-            setNewImageUrl(file.name);
+            setNewImageUrl(previewUrl);
           }
-          showToast(`Imagen '${file.name}' seleccionada.`);
+          showToast(`Imagen '${file.name}' seleccionada para carga local.`);
         }
       };
       input.click();
@@ -483,14 +491,15 @@ export default function App() {
       input.onchange = (e) => {
         const file = e.target.files[0];
         if (file) {
+          const previewUrl = URL.createObjectURL(file);
           if (isEditing) {
             setSelectedEditArchFile(file);
-            setEditItemArchitecture(file.name);
+            setEditItemArchitecture(previewUrl);
           } else {
             setSelectedArchFile(file);
-            setNewArchitecture(file.name);
+            setNewArchitecture(previewUrl);
           }
-          showToast(`Diagrama '${file.name}' seleccionado.`);
+          showToast(`Diagrama '${file.name}' seleccionado para carga local.`);
         }
       };
       input.click();
@@ -564,10 +573,10 @@ export default function App() {
       formData.append('description', newDesc.trim());
       formData.append('repository_url', newRepo.trim() || 'https://github.com/');
       formData.append('problem_document', newDoc.trim());
-      formData.append('image_url', newImageUrl.trim());
+      formData.append('image_url', newImageUrl.startsWith('blob:') ? '' : newImageUrl.trim());
       formData.append('live_url', newLiveUrl.trim());
       formData.append('impact_statement', newImpact.trim());
-      formData.append('architecture_image_url', newArchitecture.trim());
+      formData.append('architecture_image_url', newArchitecture.startsWith('blob:') ? '' : newArchitecture.trim());
       formData.append('lessons_learned', newLessons.trim());
       formData.append('category_id', newCatId);
       formData.append('is_active', 'true');
@@ -678,10 +687,10 @@ export default function App() {
       formData.append('description', editItemDesc.trim());
       formData.append('repository_url', editItemRepo.trim());
       formData.append('problem_document', editItemDoc.trim());
-      formData.append('image_url', editItemImageUrl.trim());
+      formData.append('image_url', editItemImageUrl.startsWith('blob:') ? '' : editItemImageUrl.trim());
       formData.append('live_url', editItemLiveUrl.trim());
       formData.append('impact_statement', editItemImpact.trim());
-      formData.append('architecture_image_url', editItemArchitecture.trim());
+      formData.append('architecture_image_url', editItemArchitecture.startsWith('blob:') ? '' : editItemArchitecture.trim());
       formData.append('lessons_learned', editItemLessons.trim());
       formData.append('category_id', editItemCatId);
       formData.append('is_active', editingItem.is_active ? 'true' : 'false');
@@ -803,37 +812,40 @@ export default function App() {
       ? resolveImageUrl(profile.avatar_url)
       : "https://github.com/CorralesCarlosA.png";
 
-  // Lista de habilidades parsed — soporta formato "Nombre:Puntuación" y "Nombre"
-  const skillsList = (profile?.skills || "Python:95, FastAPI:90, Django:80, APIs REST:92, PostgreSQL:85, SQLite:88, Docker:70, Git:87, Automatización IA:82, React Native:65, JavaScript:72")
+  // Lista de habilidades técnicas — tecnologías asociadas a backend y desarrollo
+  const skillsList = (profile?.skills || "Python, FastAPI, Django REST Framework, APIs RESTful, PostgreSQL, SQLite, Git, Automatización IA, React Native, JavaScript")
     .split(',')
     .map(s => s.trim())
     .filter(Boolean)
     .map(s => {
       const parts = s.split(':');
-      if (parts.length === 2 && !isNaN(parseInt(parts[1], 10))) {
-        return { name: parts[0].trim(), score: Math.min(100, Math.max(0, parseInt(parts[1], 10))) };
-      }
-      return { name: s, score: null };
+      return { name: parts[0].trim() };
     });
 
   const getDevIcon = (skillName) => {
-    const name = skillName.toLowerCase().replace(/ /g, '');
+    const name = skillName.toLowerCase().replace(/[\s\-_.]/g, '');
     const map = {
       'python': 'python/python-original.svg',
       'fastapi': 'fastapi/fastapi-original.svg',
       'django': 'django/django-plain.svg',
+      'djangorestframework': 'django/django-plain.svg',
+      'drf': 'django/django-plain.svg',
       'javascript': 'javascript/javascript-original.svg',
       'reactnative': 'react/react-original.svg',
       'react': 'react/react-original.svg',
       'postgresql': 'postgresql/postgresql-original.svg',
       'sqlite': 'sqlite/sqlite-original.svg',
-      'docker': 'docker/docker-original.svg',
       'git': 'git/git-original.svg',
       'html': 'html5/html5-original.svg',
       'css': 'css3/css3-original.svg',
-      'apisrest': 'postman/postman-original.svg'
+      'apisrest': 'postman/postman-original.svg',
+      'apisrestful': 'postman/postman-original.svg',
+      'automatizacionia': 'tensorflow/tensorflow-original.svg',
+      'automatizaciónia': 'tensorflow/tensorflow-original.svg',
+      'ia': 'tensorflow/tensorflow-original.svg',
+      'ai': 'tensorflow/tensorflow-original.svg'
     };
-    const path = map[name] || 'linux/linux-original.svg';
+    const path = map[name] || 'devicon/devicon-original.svg';
     return `https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/${path}`;
   };
 
@@ -917,14 +929,13 @@ export default function App() {
                 </View>
               </View>
 
-              {/* BOTÓN PARA VER / DESCARGAR CSV DEBAJO DE LA IMAGEN */}
+              {/* BOTÓN PARA DESCARGAR CV (PDF) */}
               <TouchableOpacity
                 style={styles.csvActionButton}
                 onPress={() => {
-                  // Si hay una URL en el perfil la abre; de lo contrario consulta el endpoint del backend
                   const targetUrl = profile?.cv_url
                     ? (profile.cv_url.startsWith('http') ? profile.cv_url : `${API_URL}${profile.cv_url}`)
-                    : `${API_URL}/profile/csv`;
+                    : `${API_URL}/profile/cv`;
                   Linking.openURL(targetUrl);
                 }}
                 activeOpacity={0.8}
@@ -934,32 +945,15 @@ export default function App() {
                   style={styles.csvIconImage}
                   resizeMode="contain"
                 />
-                <Text style={styles.csvActionButtonText}>Ver / Descargar CSV</Text>
+                <Text style={styles.csvActionButtonText}>Descargar CV (PDF)</Text>
               </TouchableOpacity>
 
               <View style={styles.trajectoryBox}>
-
                 <Text style={styles.capabilitiesHeader}>Mi Trayectoria Profesional:</Text>
-
                 <Text style={[styles.billboardBioText, { fontSize: 12, lineHeight: 18, marginBottom: 0 }]}>
-
-                  {profile?.trajectory || "Ingeniero de Sistemas enfocado en la construcción de arquitecturas backend escalables, consumo y diseño de APIs RESTful y soluciones de software de alto rendimiento."}
-
+                  {profile?.trajectory || "Desarrollo de software continuo desde 2022, enfocado en la construcción de arquitecturas backend confiables, diseño de APIs RESTful y optimización de flujos de datos e integración con inteligencia artificial."}
                 </Text>
-
               </View>
-
-              {/* TRAYECTORIA CV EN COLUMNA IZQUIERDA */}
-              {profile?.trajectory ? (
-                <View style={[styles.trajectoryBox, { marginTop: 12 }]}>
-                  <Text style={styles.capabilitiesHeader}>Mi Trayectoria Profesional:</Text>
-                  <Text style={[styles.billboardBioText, { fontSize: 12, lineHeight: 18, marginBottom: 0 }]}>
-                    {(profile?.trajectory && profile.trajectory.trim() !== '')
-                      ? profile.trajectory
-                      : "Ingeniero de Sistemas enfocado en la construcción de arquitecturas backend escalables, consumo y diseño de APIs RESTful y soluciones de software de alto rendimiento."}
-                  </Text>
-                </View>
-              ) : null}
             </View>
 
             {/* COLUMNA 2: EXPERIENCIA, CAPACIDADES Y PROPUESTA DE VALOR */}
@@ -969,67 +963,72 @@ export default function App() {
               </View>
 
               <Text style={styles.billboardMainTitle}>
-                {profile?.headline || "Arquitectura de Software, Backend de Alto Rendimiento y Automatización IA"}
+                {profile?.headline || "Ingeniería de Sistemas | Desarrollador Backend Python | APIs REST ꞏ Automatización IA"}
               </Text>
 
               <Text style={styles.billboardBioText}>
-                {profile?.bio || "Especialista en desarrollo backend con Python, diseño y construcción de APIs RESTful de alto rendimiento, arquitecturas escalables, gestión de bases de datos relacionales y automatización inteligente con Inteligencia Artificial."}
+                {profile?.bio || "Desarrollador enfocado en desarrollo backend con Python, diseño y construcción de APIs RESTful, arquitecturas modulares, gestión de bases de datos relacionales y automatización con Inteligencia Artificial."}
               </Text>
 
-              {/* TARJETA DESTACADA: CONTADOR DE AÑOS DE EXPERIENCIA */}
+              {/* TARJETA DESTACADA: DESARROLLO DE SOFTWARE DESDE 2022 */}
               <View style={styles.experienceMetricCard}>
-
                 <View style={styles.experienceMetricHeader}>
-                  <Text style={styles.experienceNumber}>+{calculatedExperienceYears}</Text>
+                  <Text style={styles.experienceNumber}>2022</Text>
                   <View style={styles.experienceLabelBox}>
-                    <Text style={styles.experienceTitle}>Años de Experiencia Profesional</Text>
+                    <Text style={styles.experienceTitle}>Desarrollo de Software desde 2022</Text>
                     <Text style={styles.experienceSub}>
-                      Trayectoria técnica continua desde el año {profile?.career_start_year || 2021}
+                      Trayectoria técnica continua y construcción de proyectos
                     </Text>
                   </View>
                 </View>
                 <Text style={styles.experienceDetailDescription}>
-                  Experiencia sólida construyendo arquitecturas seguras, optimizando consultas de bases de datos y desarrollando APIs robustas listas para entornos de producción.
+                  Experiencia práctica construyendo arquitecturas backend seguras, optimizando consultas de bases de datos y desarrollando APIs RESTful con buenas prácticas de software.
                 </Text>
               </View>
 
-              {/* ¿QUÉ PUEDO CONSTRUIR PARA TU EMPRESA? */}
+              {/* RESUMEN PROFESIONAL EN INGLÉS PARA RECLUTADORES INTERNACIONALES */}
+              <View style={styles.englishSummaryCard}>
+                <View style={styles.englishSummaryHeader}>
+                  <View style={styles.englishBadge}>
+                    <Text style={styles.englishBadgeText}>ENGLISH SUMMARY</Text>
+                  </View>
+                  <Text style={styles.englishSummaryRole}>Software Engineer &amp; Backend Developer</Text>
+                </View>
+                <Text style={styles.englishSummaryText}>
+                  Backend developer focused on Python, FastAPI, and Django REST Framework. Experienced in designing robust RESTful APIs, relational databases (PostgreSQL / SQLite), and AI-driven automation workflows. Open to remote and international opportunities.
+                </Text>
+              </View>
+
+              {/* SOLUCIONES Y CAPACIDADES TÉCNICAS */}
               <View style={styles.capabilitiesBox}>
                 <Text style={styles.capabilitiesHeader}>Soluciones y Capacidades Técnicas:</Text>
                 <View style={styles.capabilitiesGrid}>
                   <View style={styles.capabilityItem}>
                     <Text style={styles.capabilityDot}>•</Text>
                     <Text style={styles.capabilityText}>
-                      <Text style={styles.capabilityBold}>Backend en Python (FastAPI / Django):</Text> Servicios asíncronos de baja latencia y alta concurrencia.
+                      <Text style={styles.capabilityBold}>Backend en Python (FastAPI / Django REST Framework):</Text> Servicios asíncronos y arquitecturas modulares bien documentadas.
                     </Text>
                   </View>
                   <View style={styles.capabilityItem}>
                     <Text style={styles.capabilityDot}>•</Text>
                     <Text style={styles.capabilityText}>
-                      <Text style={styles.capabilityBold}>APIs RESTful Seguras:</Text> Autenticación JWT, documentación OpenAPI, validación estricta y arquitectura modular.
+                      <Text style={styles.capabilityBold}>APIs RESTful Seguras:</Text> Autenticación JWT, documentación interactiva OpenAPI/Swagger, validación estricta y arquitectura limpia.
                     </Text>
                   </View>
                   <View style={styles.capabilityItem}>
                     <Text style={styles.capabilityDot}>•</Text>
                     <Text style={styles.capabilityText}>
-                      <Text style={styles.capabilityBold}>Bases de Datos Relacionales:</Text> Modelado y optimización en PostgreSQL y SQLite con ORM SQLAlchemy.
+                      <Text style={styles.capabilityBold}>Bases de Datos Relacionales:</Text> Modelado y optimización de consultas en PostgreSQL y SQLite con ORM SQLAlchemy.
                     </Text>
                   </View>
                   <View style={styles.capabilityItem}>
                     <Text style={styles.capabilityDot}>•</Text>
                     <Text style={styles.capabilityText}>
-                      <Text style={styles.capabilityBold}>Automatización con IA:</Text> Integración de agentes inteligentes, pipelines LLM y procesamiento de datos.
+                      <Text style={styles.capabilityBold}>Automatización con IA:</Text> Integración de agentes inteligentes, pipelines de procesamiento de datos y modelos de lenguaje.
                     </Text>
                   </View>
                 </View>
               </View>
-
-              {(profile?.trajectory) ? (
-                <View style={styles.trajectoryBox}>
-                  <Text style={styles.capabilitiesHeader}>Mi Trayectoria:</Text>
-                  <Text style={styles.billboardBioText}>{profile.trajectory}</Text>
-                </View>
-              ) : null}
 
               {/* BOTONES DE ACCIÓN DIRECTA */}
               <View style={styles.actionButtonsRow}>
@@ -1037,16 +1036,14 @@ export default function App() {
                   <TouchableOpacity
                     style={styles.primaryActionBtn}
                     onPress={() => {
-                      // Formateamos la URL correctamente
-                      const rawUrl = profile.cv_url.strip ? profile.cv_url.strip() : profile.cv_url;
+                      const rawUrl = profile.cv_url.trim ? profile.cv_url.trim() : profile.cv_url;
                       const targetUrl = rawUrl.startsWith('http')
                         ? rawUrl
                         : `${API_URL}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
-
                       Linking.openURL(targetUrl);
                     }}
                   >
-                    <Text style={styles.primaryActionBtnText}>Descargar CV</Text>
+                    <Text style={styles.primaryActionBtnText}>Descargar CV (PDF)</Text>
                   </TouchableOpacity>
                 ) : null}
 
@@ -1062,7 +1059,7 @@ export default function App() {
                 {profile?.phone ? (
                   <TouchableOpacity
                     style={styles.secondaryActionBtn}
-                    onPress={() => Linking.openURL(`tel:${profile.phone}`)}
+                    onPress={() => Linking.openURL(`tel:${profile.phone.replace(/\s+/g, '')}`)}
                   >
                     <Text style={styles.secondaryActionBtnText}>Llamar: {profile.phone}</Text>
                   </TouchableOpacity>
@@ -1107,49 +1104,22 @@ export default function App() {
             <View>
               <Text style={styles.sectionHeading}>Habilidades Técnicas & Stack de Desarrollo</Text>
               <Text style={styles.sectionSubheading}>
-                Tecnologías y herramientas que domino para construir software de producción
+                Tecnologías y herramientas aplicadas en proyectos de backend y desarrollo de software
               </Text>
             </View>
           </View>
 
           <View style={styles.skillsChipsWrapper}>
-            {skillsList.map((skill, index) => {
-              const targetScore = skill.score !== null && !isNaN(skill.score) ? skill.score : 80;
-
-              return (
-                <View key={index} style={styles.skillChipCard}>
-                  <View style={styles.skillChipTopRow}>
-                    <Image
-                      source={{ uri: getDevIcon(skill.name) }}
-                      style={{ width: 24, height: 24, marginRight: 8 }}
-                    />
-                    <Text style={styles.skillChipLabel}>{skill.name}</Text>
-                    <Text style={styles.skillChipScore}>{targetScore}%</Text>
-                  </View>
-
-                  {/* BARRA CON INTERPOLACIÓN SEGURA */}
-                  <View style={styles.skillBarTrack}>
-                    <Animated.View
-                      style={[
-                        styles.skillBarFill,
-                        {
-                          width: skillProgress.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: ['0%', `${targetScore}%`],
-                          }),
-                          backgroundColor: targetScore >= 85
-                            ? '#10b981'
-                            : targetScore >= 70
-                              ? '#38bdf8'
-                              : '#f59e0b'
-                        }
-                      ]}
-                    />
-                  </View>
-                </View>
-              );
-            })}
-
+            {skillsList.map((skill, index) => (
+              <View key={index} style={styles.skillChipCard}>
+                <Image
+                  source={{ uri: getDevIcon(skill.name) }}
+                  style={{ width: 26, height: 26, marginRight: 10 }}
+                  resizeMode="contain"
+                />
+                <Text style={styles.skillChipLabel}>{skill.name}</Text>
+              </View>
+            ))}
           </View>
         </View>
         {/* SECCIÓN DESTACADA: STACK Y PLATAFORMA DE DESPLIEGUE */}
@@ -1244,22 +1214,23 @@ export default function App() {
                 </Text>
               </TouchableOpacity>
 
-              {categories.map(cat => {
-                const count = projects.filter(p => p.category_id === cat.id).length;
-                const isActive = selectedCategory === cat.id;
-                return (
-
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={[styles.categoryPillBtn, isActive && styles.categoryPillBtnActive]}
-                    onPress={() => setSelectedCategory(cat.id)}
-                  >
-                    <Text style={[styles.categoryPillText, isActive && styles.categoryPillTextActive]}>
-                      {cat.name} ({count})
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+              {categories
+                .filter(cat => projects.filter(p => p.category_id === cat.id).length > 0)
+                .map(cat => {
+                  const count = projects.filter(p => p.category_id === cat.id).length;
+                  const isActive = selectedCategory === cat.id;
+                  return (
+                    <TouchableOpacity
+                      key={cat.id}
+                      style={[styles.categoryPillBtn, isActive && styles.categoryPillBtnActive]}
+                      onPress={() => setSelectedCategory(cat.id)}
+                    >
+                      <Text style={[styles.categoryPillText, isActive && styles.categoryPillTextActive]}>
+                        {cat.name} ({count})
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
             </ScrollView>
           </View>
 
@@ -1280,16 +1251,13 @@ export default function App() {
                   key={project.id}
                   project={project}
                   onSelect={setSelectedItem}
-                  onVote={handleVote}
                 />
               ))}
             </View>
           )}
         </View>
 
-
-        {/* SECCIÓN IDEAS DE DESARROLLO (A TODO LO LARGO, UNA SOBRE OTRA) */}
-        {/* SECCIÓN IDEAS DE DESARROLLO (PANORÁMICA DE LADO A LADO) */}
+        {/* SECCIÓN IDEAS DE DESARROLLO (LABORATORIO EN FASE DE DISEÑO) */}
         <View style={styles.ideasSectionContainer}>
           <View style={styles.sectionTitleRow}>
             <View style={styles.labBadge}>
@@ -1297,7 +1265,7 @@ export default function App() {
             </View>
             <Text style={styles.sectionHeading}>Ideas de Desarrollo</Text>
             <Text style={styles.sectionSubheading}>
-              Iniciativas y arquitecturas en fase de diseño. Apoya las propuestas con tu valoración y deja sugerencias.
+              Iniciativas y arquitecturas en fase de diseño. Explora las especificaciones técnicas y propuestas en desarrollo.
             </Text>
           </View>
 
@@ -1321,9 +1289,9 @@ export default function App() {
                         Categoría: {idea.category_name || "Innovación"}
                       </Text>
                     </View>
-                    <View style={idea.live_url ? [styles.ideaTypeBadge, { backgroundColor: '#059669' }] : styles.ideaTypeBadge}>
+                    <View style={idea.live_url ? [styles.ideaTypeBadge, { backgroundColor: '#059669' }] : [styles.ideaTypeBadge, { backgroundColor: '#1e3a8a' }]}>
                       <Text style={styles.ideaTypeBadgeText}>
-                        {idea.live_url ? 'Demo Disponible 🚀' : 'En Desarrollo'}
+                        {idea.live_url ? 'Demo Disponible 🚀' : '💡 En Fase de Diseño'}
                       </Text>
                     </View>
                   </View>
@@ -1338,18 +1306,6 @@ export default function App() {
                   ) : null}
 
                   <View style={styles.ideaCardFooter}>
-                    <TouchableOpacity
-                      style={[styles.voteIdeaBtn, votedItems.includes(idea.id) && styles.voteIdeaBtnVoted]}
-                      onPress={(e) => {
-                        e.stopPropagation && e.stopPropagation();
-                        handleVote(idea.id);
-                      }}
-                    >
-                      <Text style={styles.voteIdeaBtnText}>
-                        {votedItems.includes(idea.id) ? '⭐ Valorado' : '⭐ Valorar'} ({idea.votes_count || 0})
-                      </Text>
-                    </TouchableOpacity>
-
                     {idea.live_url && idea.live_url.trim().length > 0 ? (
                       <TouchableOpacity
                         style={[styles.voteIdeaBtn, { backgroundColor: '#059669', borderColor: '#10b981' }]}
@@ -1411,7 +1367,7 @@ export default function App() {
 
         <View style={styles.backendNoticeBar}>
           <Text style={styles.backendNoticeText}>
-            Este portfolio puede actualizarse con nuevos proyectos, a la siguiente puede que encuentres cosas nuevas
+            Portafolio en constante evolución técnica y actualización continua.
           </Text>
         </View>
 
@@ -1436,7 +1392,11 @@ export default function App() {
                       <View style={[styles.modalItemCategoryBadge, { backgroundColor: '#3b82f6' }]}>
                         <Text style={styles.modalItemCategoryBadgeText}>En Fase de Diseño</Text>
                       </View>
-                    ) : null}
+                    ) : (
+                      <View style={[styles.modalItemCategoryBadge, { backgroundColor: '#059669' }]}>
+                        <Text style={styles.modalItemCategoryBadgeText}>Proyecto Operativo</Text>
+                      </View>
+                    )}
                   </View>
 
                   <TouchableOpacity onPress={() => setSelectedItem(null)} style={styles.closeBtnCircle}>
@@ -1449,11 +1409,11 @@ export default function App() {
                 {(selectedItem.image_url || selectedItem.media?.[0]?.file_path) ? (
                   <Image
                     source={{
-                      uri: selectedItem.image_url && selectedItem.image_url.trim().length > 0
-                        ? selectedItem.image_url
-                        : selectedItem.media && selectedItem.media.length > 0 && selectedItem.media[0].file_path.startsWith('http')
-                          ? selectedItem.media[0].file_path
-                          : `${API_URL}${selectedItem.media?.[0]?.file_path || ''}`
+                      uri: resolveImageUrl(
+                        selectedItem.image_url && selectedItem.image_url.trim().length > 0
+                          ? selectedItem.image_url
+                          : selectedItem.media?.[0]?.file_path || '/uploads/cubicaje_swagger.svg'
+                      )
                     }}
                     style={styles.modalBannerImg}
                     resizeMode="cover"
@@ -1476,7 +1436,7 @@ export default function App() {
                   <View style={{ marginTop: 16 }}>
                     <Text style={styles.modalContentHeading}>Diagrama de Arquitectura</Text>
                     <Image
-                      source={{ uri: selectedItem.architecture_image_url.startsWith('http') ? selectedItem.architecture_image_url : `${API_URL}${selectedItem.architecture_image_url}` }}
+                      source={{ uri: resolveImageUrl(selectedItem.architecture_image_url) }}
                       style={[styles.modalBannerImg, { resizeMode: 'contain', backgroundColor: '#0f172a' }]}
                     />
                   </View>
@@ -1497,11 +1457,7 @@ export default function App() {
                     >
                       <Text style={[styles.repoBtnText, { color: '#0f172a' }]}>Visitar Proyecto en Vivo</Text>
                     </TouchableOpacity>
-                  ) : (
-                    <View style={[styles.repoBtn, { backgroundColor: '#334155', borderColor: '#475569' }]}>
-                      <Text style={[styles.repoBtnText, { color: '#94a3b8' }]}>En desarrollo activo</Text>
-                    </View>
-                  )}
+                  ) : null}
 
                   {selectedItem.repository_url ? (
                     <TouchableOpacity
@@ -1511,64 +1467,13 @@ export default function App() {
                       <Text style={styles.repoBtnText}>Ver Repositorio en GitHub</Text>
                     </TouchableOpacity>
                   ) : null}
-
-                  <TouchableOpacity
-                    style={[styles.voteModalBtn, votedItems.includes(selectedItem.id) && { opacity: 0.55 }]}
-                    onPress={() => handleVote(selectedItem.id)}
-                  >
-                    <Text style={styles.voteModalBtnText}>
-                      {votedItems.includes(selectedItem.id) ? 'Valorado' : 'Valorar'} ({selectedItem.votes_count || 0})
-                    </Text>
-                  </TouchableOpacity>
                 </View>
 
-                {/* COMENTARIOS PÚBLICOS */}
-                <View style={styles.dividerLine} />
-                <Text style={styles.modalContentHeading}>
-                  Comentarios y Feedback ({selectedItem.comments?.length || 0})
-                </Text>
-
-                <View style={styles.commentsContainer}>
-                  {(!selectedItem.comments || selectedItem.comments.length === 0) ? (
-                    <Text style={styles.noCommentsNotice}>No hay comentarios aún. Deja tu mensaje de apoyo o recomendación técnica.</Text>
-                  ) : (
-                    selectedItem.comments.map((c, i) => (
-                      <View key={i} style={styles.commentItemCard}>
-                        <Text style={styles.commentAuthorName}>{c.author}</Text>
-                        <Text style={styles.commentContentText}>{c.content}</Text>
-                      </View>
-                    ))
-                  )}
-                </View>
-
-                {/* FORMULARIO COMENTARIO */}
-                <View style={styles.commentFormCard}>
-                  <Text style={styles.commentFormTitle}>Agregar Comentario / Sugerencia</Text>
-                  <TextInput
-                    placeholder="Tu Nombre o Empresa"
-                    placeholderTextColor="#64748b"
-                    value={commentAuthor}
-                    onChangeText={setCommentAuthor}
-                    style={styles.formInput}
-                  />
-                  <TextInput
-                    placeholder="Escribe tu comentario o valoración técnica..."
-                    placeholderTextColor="#64748b"
-                    value={commentText}
-                    onChangeText={setCommentText}
-                    multiline
-                    style={[styles.formInput, { height: 75 }]}
-                  />
-                  <TouchableOpacity style={styles.submitCommentBtn} onPress={handleComment}>
-                    <Text style={styles.submitCommentBtnText}>Publicar Comentario</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* MENSAJE PRIVADO */}
-                <View style={[styles.commentFormCard, { marginTop: 16 }]}>
+                {/* CONTACTO DIRECTO PRIVADO SOBRE EL PROYECTO */}
+                <View style={[styles.commentFormCard, { marginTop: 24 }]}>
                   <Text style={styles.commentFormTitle}>Contactar Directamente sobre este proyecto</Text>
-                  <View style={{ backgroundColor: '#0f172a', padding: 8, borderRadius: 6, marginBottom: 8 }}>
-                    <Text style={{ color: '#38bdf8', fontSize: 12 }}>📌 Proyecto: {selectedItem.title}</Text>
+                  <View style={{ backgroundColor: '#0f172a', padding: 10, borderRadius: 6, marginBottom: 12 }}>
+                    <Text style={{ color: '#38bdf8', fontSize: 13, fontWeight: 'bold' }}>📌 {selectedItem.title}</Text>
                   </View>
                   <TextInput
                     placeholder="Tu Correo Electrónico"
@@ -1578,15 +1483,15 @@ export default function App() {
                     style={styles.formInput}
                   />
                   <TextInput
-                    placeholder="Escribe un mensaje privado para Carlos..."
+                    placeholder="Escribe tu mensaje privado para Carlos sobre este desarrollo..."
                     placeholderTextColor="#64748b"
                     value={msgText}
                     onChangeText={setMsgText}
                     multiline
-                    style={[styles.formInput, { height: 70 }]}
+                    style={[styles.formInput, { height: 80 }]}
                   />
                   <TouchableOpacity style={styles.submitPrivateMsgBtn} onPress={handlePrivateMsg}>
-                    <Text style={styles.submitPrivateMsgBtnText}>Enviar Mensaje al Desarrollador</Text>
+                    <Text style={styles.submitPrivateMsgBtnText}>Enviar Mensaje Directo al Desarrollador</Text>
                   </TouchableOpacity>
                 </View>
               </ScrollView>
@@ -2522,6 +2427,43 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#1e293b',
     paddingTop: 8,
+  },
+  englishSummaryCard: {
+    backgroundColor: '#0c1629',
+    borderRadius: 10,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#1e3a5f',
+    marginBottom: 20,
+  },
+  englishSummaryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 8,
+    flexWrap: 'wrap',
+  },
+  englishBadge: {
+    backgroundColor: '#0369a1',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  englishBadgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: 'bold',
+    letterSpacing: 0.5,
+  },
+  englishSummaryRole: {
+    color: '#38bdf8',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  englishSummaryText: {
+    color: '#94a3b8',
+    fontSize: 13,
+    lineHeight: 20,
   },
   capabilitiesBox: {
     backgroundColor: '#101827',

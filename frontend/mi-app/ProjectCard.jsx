@@ -25,7 +25,13 @@ const resolveImageUrl = (url) => {
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
   if (trimmed.startsWith('/uploads/')) return `${API_URL}${trimmed}`;
   if (trimmed.startsWith('uploads/')) return `${API_URL}/${trimmed}`;
-  return `https://${trimmed}`;
+  if (trimmed.startsWith('/assets/') || trimmed.startsWith('assets/')) {
+    return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  }
+  if (trimmed.endsWith('.svg') || trimmed.endsWith('.png') || trimmed.endsWith('.jpg') || trimmed.endsWith('.webp')) {
+    return `${API_URL}/uploads/${trimmed.replace(/^\/+/, '')}`;
+  }
+  return `${API_URL}/uploads/${trimmed.replace(/^\/+/, '')}`;
 };
 
 const openSafeUrl = (url) => {
@@ -40,7 +46,7 @@ const openSafeUrl = (url) => {
   }
 };
 
-export default function ProjectCard({ project, onSelect, onVote }) {
+export default function ProjectCard({ project, onSelect }) {
   const [imageError, setImageError] = useState(false);
   const scale = useRef(new Animated.Value(1)).current;
 
@@ -56,7 +62,7 @@ export default function ProjectCard({ project, onSelect, onVote }) {
 
   const rawImage = project?.image_url || (project?.media && project.media.length > 0 ? project.media[0].file_path : '');
   const resolvedImage = resolveImageUrl(rawImage);
-  const fallbackImage = "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=800&q=80";
+  const fallbackImage = `${API_URL}/uploads/cubicaje_swagger.svg`;
   const displayImage = (!imageError && resolvedImage) ? resolvedImage : fallbackImage;
 
   const isIdea = Boolean(project.is_idea);
@@ -86,10 +92,10 @@ export default function ProjectCard({ project, onSelect, onVote }) {
             <Text style={styles.categoryBadgeText}>{project.category_name || "General"}</Text>
           </View>
 
-          {/* INSIGNIA DE ESTADO: TERMINADO O EN DESARROLLO */}
+          {/* INSIGNIA DE ESTADO: OPERATIVO O EN FASE DE DISEÑO */}
           <View style={[styles.statusBadgeOnCard, { backgroundColor: isIdea ? '#1e3a8a' : '#065f46' }]}>
             <Text style={[styles.statusBadgeText, { color: isIdea ? '#93c5fd' : '#a7f3d0' }]}>
-              {isIdea ? '💡 Idea / Diseño' : '🚀 Proyecto Terminado'}
+              {isIdea ? '💡 En Fase de Diseño' : '🚀 Proyecto Operativo'}
             </Text>
           </View>
         </View>
@@ -138,18 +144,8 @@ export default function ProjectCard({ project, onSelect, onVote }) {
           </View>
         </View>
 
-        {/* PIE DE TARJETA CON BOTONES DE ACCIÓN VISIBLES */}
+        {/* PIE DE TARJETA CON BOTONES DE ACCIÓN */}
         <View style={styles.cardFooter}>
-          <Pressable
-            style={styles.voteBadge}
-            onPress={(e) => {
-              e.stopPropagation && e.stopPropagation();
-              onVote && onVote(project.id);
-            }}
-          >
-            <Text style={styles.voteBadgeText}>⭐ Votos: {project.votes_count || 0}</Text>
-          </Pressable>
-
           <View style={styles.actionButtonsContainer}>
             {/* BOTÓN REPOSITORIO GITHUB */}
             {hasRepoUrl && (
@@ -177,7 +173,7 @@ export default function ProjectCard({ project, onSelect, onVote }) {
               </Pressable>
             ) : null}
 
-            {/* BOTÓN VER DETALLES (ABRE MODAL CON ARQUITECTURA, LECCIONES Y COMENTARIOS) */}
+            {/* BOTÓN VER DETALLES */}
             <Pressable
               style={styles.detailBtn}
               onPress={(e) => {
@@ -185,7 +181,7 @@ export default function ProjectCard({ project, onSelect, onVote }) {
                 onSelect && onSelect(project);
               }}
             >
-              <Text style={styles.detailBtnText}>Ver Detalles</Text>
+              <Text style={styles.detailBtnText}>Ver Detalles →</Text>
             </Pressable>
           </View>
         </View>
