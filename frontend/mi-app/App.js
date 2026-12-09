@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import ProjectCard from './ProjectCard';
 import {
   StyleSheet,
@@ -76,6 +76,36 @@ const fetchWithTimeout = async (url, options = {}, timeoutMs = 40000) => {
   }
 };
 
+const DEFAULT_OPERATION_TAGS = [
+  'Web',
+  'Análisis de Datos',
+  'Robótica',
+  'Móvil',
+  'Backend / API',
+  'IA & Automatización',
+  'IoT / Hardware',
+  'Desktop',
+  'Cloud / DevOps',
+];
+
+const mergeUniqueTags = (...tagGroups) => {
+  const seen = new Set();
+  const result = [];
+  for (const group of tagGroups) {
+    if (!Array.isArray(group)) continue;
+    for (const raw of group) {
+      const clean = (raw || '').trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push(clean);
+      }
+    }
+  }
+  return result;
+};
+
 export default function App() {
   // Estado del Perfil
   const [profile, setProfile] = useState(null);
@@ -85,7 +115,10 @@ export default function App() {
   const [ideas, setIdeas] = useState([]);
   const [adminProjects, setAdminProjects] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [availableTags, setAvailableTags] = useState(DEFAULT_OPERATION_TAGS);
   const [selectedCategory, setSelectedCategory] = useState(0);
+  const [selectedTag, setSelectedTag] = useState('');
+  const [selectedIdeaTag, setSelectedIdeaTag] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState(null); // Proyecto o Idea en modal
   const [loading, setLoading] = useState(true);
@@ -98,8 +131,10 @@ export default function App() {
 
   // Auth & Admin State
   const [token, setToken] = useState(null);
-  const [username, setUsername] = useState('Berbeny');
-  const [password, setPassword] = useState('Solo12!!');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const portfolioScrollRef = useRef(null);
+  const projectsSectionY = useRef(0);
 
   // Formulario Edición de Perfil (Admin)
   const [editFullName, setEditFullName] = useState('');
@@ -133,6 +168,7 @@ export default function App() {
   const [newArchitecture, setNewArchitecture] = useState('');
   const [newLessons, setNewLessons] = useState('');
   const [newCatId, setNewCatId] = useState(1);
+  const [newTags, setNewTags] = useState([]);
   const [selectedProjectImageFile, setSelectedProjectImageFile] = useState(null);
   const [selectedArchFile, setSelectedArchFile] = useState(null);
 
@@ -147,6 +183,7 @@ export default function App() {
   const [newIdeaArchitecture, setNewIdeaArchitecture] = useState('');
   const [newIdeaLessons, setNewIdeaLessons] = useState('');
   const [newIdeaCatId, setNewIdeaCatId] = useState(1);
+  const [newIdeaTags, setNewIdeaTags] = useState([]);
 
   // Estado Edición de Proyecto / Idea Existente
   const [editingItem, setEditingItem] = useState(null);
@@ -161,6 +198,8 @@ export default function App() {
   const [editItemLessons, setEditItemLessons] = useState('');
   const [editItemCatId, setEditItemCatId] = useState(1);
   const [editItemIsIdea, setEditItemIsIdea] = useState(false);
+  const [editItemTags, setEditItemTags] = useState([]);
+  const [customTagInput, setCustomTagInput] = useState('');
   const [selectedEditImageFile, setSelectedEditImageFile] = useState(null);
   const [selectedEditArchFile, setSelectedEditArchFile] = useState(null);
 
@@ -219,6 +258,7 @@ export default function App() {
       fetchProjects(),
       fetchIdeas(),
       fetchCategories(),
+      fetchTags(),
     ]);
     setLoading(false);
   };
@@ -292,6 +332,17 @@ export default function App() {
       }
     } catch (e) {
       console.error("Error al cargar categorías:", e);
+    }
+  };
+
+  const fetchTags = async () => {
+    try {
+      const data = await fetchWithTimeout(`${API_URL}/tags`);
+      if (Array.isArray(data)) {
+        setAvailableTags(prev => mergeUniqueTags(DEFAULT_OPERATION_TAGS, prev, data));
+      }
+    } catch (e) {
+      console.error("Error al cargar etiquetas:", e);
     }
   };
 
@@ -407,15 +458,18 @@ export default function App() {
       const data = await res.json();
       if (data.access_token) {
         setToken(data.access_token);
+        setPassword('');
         showToast("Sesión administrativa iniciada correctamente");
         setTimeout(() => {
           fetchAdminProjects();
           fetchAdminMessages();
         }, 200);
       } else {
+        setPassword('');
         alert("Usuario o contraseña incorrectos.");
       }
     } catch (e) {
+      setPassword('');
       alert("Error al conectar con el servidor.");
     }
   };
@@ -579,6 +633,7 @@ export default function App() {
       formData.append('architecture_image_url', newArchitecture.startsWith('blob:') ? '' : newArchitecture.trim());
       formData.append('lessons_learned', newLessons.trim());
       formData.append('category_id', newCatId);
+      formData.append('tags', newTags.join(', '));
       formData.append('is_active', 'true');
       formData.append('is_idea', 'false');
 
@@ -597,10 +652,13 @@ export default function App() {
       if (res.ok) {
         setNewTitle(''); setNewDesc(''); setNewRepo(''); setNewDoc(''); setNewImageUrl(''); setNewLiveUrl('');
         setNewImpact(''); setNewArchitecture(''); setNewLessons('');
+        setNewTags([]);
+        setCustomTagInput('');
         setSelectedProjectImageFile(null);
         setSelectedArchFile(null);
         fetchProjects();
         fetchAdminProjects();
+        fetchTags();
         showToast("Proyecto registrado exitosamente con todos sus enlaces y recursos");
       } else {
         alert("Error al guardar el proyecto en el servidor.");
@@ -627,6 +685,7 @@ export default function App() {
       formData.append('architecture_image_url', newIdeaArchitecture.trim());
       formData.append('lessons_learned', newIdeaLessons.trim());
       formData.append('category_id', newIdeaCatId || categories[0]?.id || 1);
+      formData.append('tags', newIdeaTags.join(', '));
       formData.append('is_active', 'true');
       formData.append('is_idea', 'true');
 
@@ -646,9 +705,12 @@ export default function App() {
         setNewIdeaImpact('');
         setNewIdeaArchitecture('');
         setNewIdeaLessons('');
+        setNewIdeaTags([]);
+        setCustomTagInput('');
 
         await fetchIdeas();
         await fetchAdminProjects();
+        await fetchTags();
         showToast("💡 Nueva idea registrada correctamente en el Laboratorio");
       } else {
         const errorData = await res.json();
@@ -674,6 +736,8 @@ export default function App() {
     setEditItemLessons(item.lessons_learned || '');
     setEditItemCatId(item.category_id || 1);
     setEditItemIsIdea(Boolean(item.is_idea));
+    setEditItemTags(Array.isArray(item.tags) ? item.tags : []);
+    setCustomTagInput('');
     setSelectedEditImageFile(null);
     setSelectedEditArchFile(null);
   };
@@ -693,6 +757,7 @@ export default function App() {
       formData.append('architecture_image_url', editItemArchitecture.startsWith('blob:') ? '' : editItemArchitecture.trim());
       formData.append('lessons_learned', editItemLessons.trim());
       formData.append('category_id', editItemCatId);
+      formData.append('tags', editItemTags.join(', '));
       formData.append('is_active', editingItem.is_active ? 'true' : 'false');
       formData.append('is_idea', editItemIsIdea ? 'true' : 'false');
 
@@ -710,11 +775,14 @@ export default function App() {
       });
       if (res.ok) {
         setEditingItem(null);
+        setEditItemTags([]);
+        setCustomTagInput('');
         setSelectedEditImageFile(null);
         setSelectedEditArchFile(null);
         fetchProjects();
         fetchIdeas();
         fetchAdminProjects();
+        fetchTags();
         showToast("Elemento actualizado correctamente en la base de datos");
       } else {
         alert("Error al guardar cambios en el servidor.");
@@ -792,12 +860,114 @@ export default function App() {
     setTimeout(() => setToastMessage(''), 4000);
   };
 
+  // Etiquetas disponibles (predefinidas + personalizadas en BD)
+  const allKnownTags = mergeUniqueTags(
+    DEFAULT_OPERATION_TAGS,
+    availableTags,
+    ...projects.map(p => p.tags || []),
+    ...ideas.map(i => i.tags || []),
+    ...adminProjects.map(p => p.tags || [])
+  );
+
+  const projectTagsInUse = mergeUniqueTags(...projects.map(p => p.tags || []));
+  const ideaTagsInUse = mergeUniqueTags(...ideas.map(i => i.tags || []));
+
+  const toggleTagSelection = (selectedList, setSelectedList, tagName) => {
+    const clean = (tagName || '').trim();
+    if (!clean) return;
+    const exists = selectedList.some(t => t.toLowerCase() === clean.toLowerCase());
+    if (exists) {
+      setSelectedList(selectedList.filter(t => t.toLowerCase() !== clean.toLowerCase()));
+    } else {
+      setSelectedList([...selectedList, clean]);
+    }
+  };
+
+  const addCustomTag = (selectedList, setSelectedList) => {
+    const parts = customTagInput
+      .split(',')
+      .map(t => t.trim())
+      .filter(Boolean);
+    if (parts.length === 0) return;
+    const nextSelected = mergeUniqueTags(selectedList, parts);
+    setSelectedList(nextSelected);
+    setAvailableTags(prev => mergeUniqueTags(DEFAULT_OPERATION_TAGS, prev, parts));
+    setCustomTagInput('');
+  };
+
+  const renderTagSelector = (selectedList, setSelectedList, labelText) => (
+    <View style={styles.tagSelectorContainer}>
+      <Text style={styles.tagSelectorLabel}>{labelText}</Text>
+
+      {selectedList.length > 0 ? (
+        <View style={styles.selectedTagsWrap}>
+          {selectedList.map((tag, idx) => (
+            <TouchableOpacity
+              key={`${tag}-${idx}`}
+              style={styles.selectedTagChip}
+              onPress={() => toggleTagSelection(selectedList, setSelectedList, tag)}
+            >
+              <Text style={styles.selectedTagChipText}>🏷️ {tag} ✕</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : (
+        <Text style={styles.tagSelectorHint}>
+          Selecciona una o varias etiquetas o escribe una personalizada (ej. Web, Análisis de Datos, Robótica).
+        </Text>
+      )}
+
+      <View style={styles.suggestedTagsWrap}>
+        {allKnownTags.map((tag) => {
+          const isSelected = selectedList.some(t => t.toLowerCase() === tag.toLowerCase());
+          return (
+            <TouchableOpacity
+              key={tag}
+              style={[styles.suggestedTagChip, isSelected && styles.suggestedTagChipActive]}
+              onPress={() => toggleTagSelection(selectedList, setSelectedList, tag)}
+            >
+              <Text style={[styles.suggestedTagChipText, isSelected && styles.suggestedTagChipTextActive]}>
+                {isSelected ? `✓ ${tag}` : `+ ${tag}`}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      <View style={styles.customTagInputRow}>
+        <TextInput
+          placeholder="Nueva etiqueta (ej. Robótica, IoT, Visión Artificial)..."
+          placeholderTextColor="#64748b"
+          value={customTagInput}
+          onChangeText={setCustomTagInput}
+          onSubmitEditing={() => addCustomTag(selectedList, setSelectedList)}
+          style={[styles.formInput, { flex: 1, marginBottom: 0 }]}
+        />
+        <TouchableOpacity
+          style={styles.addCustomTagBtn}
+          onPress={() => addCustomTag(selectedList, setSelectedList)}
+        >
+          <Text style={styles.addCustomTagBtnText}>+ Agregar</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
   // Filtro de proyectos
   const filteredProjects = projects.filter(p => {
     const matchesCategory = selectedCategory === 0 || p.category_id === selectedCategory;
-    const matchesSearch = p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.description.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
+    const matchesTag = !selectedTag || (Array.isArray(p.tags) && p.tags.some(t => t.toLowerCase() === selectedTag.toLowerCase()));
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch = !q ||
+      p.title.toLowerCase().includes(q) ||
+      p.description.toLowerCase().includes(q) ||
+      (Array.isArray(p.tags) && p.tags.some(t => t.toLowerCase().includes(q)));
+    return matchesCategory && matchesTag && matchesSearch;
+  });
+
+  const filteredIdeas = ideas.filter(idea => {
+    const matchesTag = !selectedIdeaTag || (Array.isArray(idea.tags) && idea.tags.some(t => t.toLowerCase() === selectedIdeaTag.toLowerCase()));
+    return matchesTag;
   });
 
   // Cálculo dinámico de años de experiencia
@@ -866,7 +1036,7 @@ export default function App() {
       <View style={styles.navbar}>
         <View style={styles.brandContainer}>
           <View style={styles.brandBadge}>
-            <Text style={styles.brandBadgeText}>CD</Text>
+            <Text style={styles.brandBadgeText}>CC</Text>
           </View>
           <View>
             <Text style={styles.brandTitle}>{profile?.full_name || "Carlos Andrés Corrales Díaz"}</Text>
@@ -880,6 +1050,13 @@ export default function App() {
         </View>
 
         <View style={styles.navLinks}>
+          <TouchableOpacity
+            style={styles.navSectionBtn}
+            accessibilityRole="button"
+            onPress={() => portfolioScrollRef.current?.scrollTo({ y: projectsSectionY.current, animated: true })}
+          >
+            <Text style={styles.navSectionBtnText}>Proyectos</Text>
+          </TouchableOpacity>
           {profile?.github_url ? (
             <TouchableOpacity style={styles.socialNavBtn} onPress={() => Linking.openURL(profile.github_url)}>
               <Text style={styles.socialNavBtnText}>GitHub</Text>
@@ -895,6 +1072,7 @@ export default function App() {
       </View>
 
       <ScrollView
+        ref={portfolioScrollRef}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         onScroll={handleScroll}
@@ -959,25 +1137,56 @@ export default function App() {
             {/* COLUMNA 2: EXPERIENCIA, CAPACIDADES Y PROPUESTA DE VALOR */}
             <View style={styles.billboardDetailsCol}>
               <View style={styles.sectionPillTag}>
-                <Text style={styles.sectionPillTagText}>EXPERIENCIA Y CAPACIDADES PROFESIONALES</Text>
+                <Text style={styles.sectionPillTagText}>INGENIERÍA DE SOFTWARE · PYTHON · APIs</Text>
               </View>
 
               <Text style={styles.billboardMainTitle}>
-                {profile?.headline || "Ingeniería de Sistemas | Desarrollador Backend Python | APIs REST ꞏ Automatización IA"}
+                Construyo backends sólidos para resolver problemas reales.
+              </Text>
+
+              <Text style={styles.heroRoleText}>
+                {profile?.headline || 'Ingeniero de Sistemas · Desarrollador Backend'}
               </Text>
 
               <Text style={styles.billboardBioText}>
                 {profile?.bio || "Desarrollador enfocado en desarrollo backend con Python, diseño y construcción de APIs RESTful, arquitecturas modulares, gestión de bases de datos relacionales y automatización con Inteligencia Artificial."}
               </Text>
 
-              {/* TARJETA DESTACADA: DESARROLLO DE SOFTWARE DESDE 2022 */}
+              <View style={styles.heroCtaRow}>
+                {profile?.email ? (
+                  <TouchableOpacity
+                    style={styles.heroPrimaryCta}
+                    accessibilityRole="link"
+                    onPress={() => Linking.openURL(`mailto:${profile.email}`)}
+                  >
+                    <Text style={styles.heroPrimaryCtaText}>Hablemos de una oportunidad ↗</Text>
+                  </TouchableOpacity>
+                ) : null}
+                <TouchableOpacity
+                  style={styles.heroSecondaryCta}
+                  accessibilityRole="button"
+                  onPress={() => portfolioScrollRef.current?.scrollTo({ y: projectsSectionY.current, animated: true })}
+                >
+                  <Text style={styles.heroSecondaryCtaText}>Explorar proyectos</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.heroTechRow}>
+                {['Python', 'FastAPI', 'PostgreSQL', 'Automatización IA'].map((skill) => (
+                  <View key={skill} style={styles.heroTechChip}>
+                    <Text style={styles.heroTechChipText}>{skill}</Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* RESUMEN DE TRAYECTORIA */}
               <View style={styles.experienceMetricCard}>
                 <View style={styles.experienceMetricHeader}>
-                  <Text style={styles.experienceNumber}>2022</Text>
+                  <Text style={styles.experienceNumber}>{profile?.career_start_year || 2022}</Text>
                   <View style={styles.experienceLabelBox}>
-                    <Text style={styles.experienceTitle}>Desarrollo de Software desde 2022</Text>
+                    <Text style={styles.experienceTitle}>Desarrollo de software</Text>
                     <Text style={styles.experienceSub}>
-                      Trayectoria técnica continua y construcción de proyectos
+                      Proyectos de backend, datos e inteligencia artificial
                     </Text>
                   </View>
                 </View>
@@ -1176,7 +1385,10 @@ export default function App() {
         </View>
         {/* SECCIÓN 4: PROYECTOS REALIZADOS & CÓDIGO FUENTE                           */}
         {/* ========================================================================= */}
-        <View style={styles.projectsSectionContainer}>
+        <View
+          style={styles.projectsSectionContainer}
+          onLayout={(event) => { projectsSectionY.current = event.nativeEvent.layout.y; }}
+        >
           <View style={styles.sectionTitleRow}>
             <View>
               <Text style={styles.sectionHeading}>Proyectos Realizados & Código Fuente</Text>
@@ -1232,6 +1444,34 @@ export default function App() {
                   );
                 })}
             </ScrollView>
+
+            {projectTagsInUse.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryScrollContainer}>
+                <TouchableOpacity
+                  style={[styles.tagFilterPillBtn, !selectedTag && styles.tagFilterPillBtnActive]}
+                  onPress={() => setSelectedTag('')}
+                >
+                  <Text style={[styles.tagFilterPillText, !selectedTag && styles.tagFilterPillTextActive]}>
+                    🏷️ Todas las etiquetas
+                  </Text>
+                </TouchableOpacity>
+                {projectTagsInUse.map(tag => {
+                  const count = projects.filter(p => Array.isArray(p.tags) && p.tags.some(t => t.toLowerCase() === tag.toLowerCase())).length;
+                  const isActive = selectedTag.toLowerCase() === tag.toLowerCase();
+                  return (
+                    <TouchableOpacity
+                      key={tag}
+                      style={[styles.tagFilterPillBtn, isActive && styles.tagFilterPillBtnActive]}
+                      onPress={() => setSelectedTag(isActive ? '' : tag)}
+                    >
+                      <Text style={[styles.tagFilterPillText, isActive && styles.tagFilterPillTextActive]}>
+                        🏷️ {tag} ({count})
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
           </View>
 
           {loading ? (
@@ -1274,29 +1514,74 @@ export default function App() {
               <Text style={styles.emptyTitleText}>No hay ideas de desarrollo publicadas actualmente</Text>
             </View>
           ) : (
-            <View style={styles.ideasVerticalStack}>
-              {ideas.map((idea) => (
-                <TouchableOpacity
-                  key={idea.id}
-                  style={styles.ideaFullWidthCard}
-                  onPress={() => setSelectedItem(idea)}
-                  activeOpacity={0.88}
-                >
-                  <View style={styles.ideaCardHeader}>
-                    <View style={{ flex: 1, marginRight: 12 }}>
-                      <Text style={styles.ideaTitle}>{idea.title}</Text>
-                      <Text style={styles.ideaCategoryBadgeText}>
-                        Categoría: {idea.category_name || "Innovación"}
-                      </Text>
-                    </View>
-                    <View style={idea.live_url ? [styles.ideaTypeBadge, { backgroundColor: '#059669' }] : [styles.ideaTypeBadge, { backgroundColor: '#1e3a8a' }]}>
-                      <Text style={styles.ideaTypeBadgeText}>
-                        {idea.live_url ? 'Demo Disponible 🚀' : '💡 En Fase de Diseño'}
-                      </Text>
-                    </View>
-                  </View>
+            <View>
+              {ideaTagsInUse.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.categoryScrollContainer, { marginBottom: 14 }]}>
+                  <TouchableOpacity
+                    style={[styles.tagFilterPillBtn, !selectedIdeaTag && styles.tagFilterPillBtnActive]}
+                    onPress={() => setSelectedIdeaTag('')}
+                  >
+                    <Text style={[styles.tagFilterPillText, !selectedIdeaTag && styles.tagFilterPillTextActive]}>
+                      🏷️ Todas ({ideas.length})
+                    </Text>
+                  </TouchableOpacity>
+                  {ideaTagsInUse.map(tag => {
+                    const count = ideas.filter(i => Array.isArray(i.tags) && i.tags.some(t => t.toLowerCase() === tag.toLowerCase())).length;
+                    const isActive = selectedIdeaTag.toLowerCase() === tag.toLowerCase();
+                    return (
+                      <TouchableOpacity
+                        key={tag}
+                        style={[styles.tagFilterPillBtn, isActive && styles.tagFilterPillBtnActive]}
+                        onPress={() => setSelectedIdeaTag(isActive ? '' : tag)}
+                      >
+                        <Text style={[styles.tagFilterPillText, isActive && styles.tagFilterPillTextActive]}>
+                          🏷️ {tag} ({count})
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
 
-                  <Text style={styles.ideaDesc}>{idea.description}</Text>
+              {filteredIdeas.length === 0 ? (
+                <View style={styles.emptyCardBox}>
+                  <Text style={styles.emptyTitleText}>No hay proyectos en ejecución con esta etiqueta</Text>
+                  <Text style={styles.emptySubtitleText}>Prueba seleccionando otra etiqueta de plataforma u operación.</Text>
+                </View>
+              ) : (
+                <View style={styles.ideasVerticalStack}>
+                  {filteredIdeas.map((idea) => (
+                    <TouchableOpacity
+                      key={idea.id}
+                      style={styles.ideaFullWidthCard}
+                      onPress={() => setSelectedItem(idea)}
+                      activeOpacity={0.88}
+                    >
+                      <View style={styles.ideaCardHeader}>
+                        <View style={{ flex: 1, marginRight: 12 }}>
+                          <Text style={styles.ideaTitle}>{idea.title}</Text>
+                          <Text style={styles.ideaCategoryBadgeText}>
+                            Categoría: {idea.category_name || "Innovación"}
+                          </Text>
+                        </View>
+                        <View style={idea.live_url ? [styles.ideaTypeBadge, { backgroundColor: '#059669' }] : [styles.ideaTypeBadge, { backgroundColor: '#1e3a8a' }]}>
+                          <Text style={styles.ideaTypeBadgeText}>
+                            {idea.live_url ? 'Demo Disponible 🚀' : '💡 En Fase de Diseño'}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {Array.isArray(idea.tags) && idea.tags.length > 0 && (
+                        <View style={styles.operationTagsRow}>
+                          {idea.tags.map((tag, idx) => (
+                            <View key={`${idea.id}-tag-${idx}`} style={styles.operationTagPill}>
+                              <Text style={styles.operationTagText}>🏷️ {tag}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+
+                      <Text style={styles.ideaDesc}>{idea.description}</Text>
 
                   {idea.problem_document ? (
                     <View style={styles.ideaVisionBox}>
@@ -1347,7 +1632,9 @@ export default function App() {
                     </View>
                   </View>
                 </TouchableOpacity>
-              ))}
+                  ))}
+                </View>
+              )}
             </View>
           )}
         </View>
@@ -1405,6 +1692,16 @@ export default function App() {
                 </View>
 
                 <Text style={styles.modalItemTitle}>{selectedItem.title}</Text>
+
+                {Array.isArray(selectedItem.tags) && selectedItem.tags.length > 0 && (
+                  <View style={[styles.operationTagsRow, { marginBottom: 14 }]}>
+                    {selectedItem.tags.map((tag, idx) => (
+                      <View key={`modal-tag-${idx}`} style={styles.operationTagPill}>
+                        <Text style={styles.operationTagText}>🏷️ {tag}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
 
                 {(selectedItem.image_url || selectedItem.media?.[0]?.file_path) ? (
                   <Image
@@ -1617,7 +1914,7 @@ export default function App() {
                             <TextInput placeholder="Diagrama Arquitectura (URL)" placeholderTextColor="#64748b" value={editItemArchitecture} onChangeText={setEditItemArchitecture} style={styles.formInput} />
                             <TextInput placeholder="Retos y Aprendizaje" placeholderTextColor="#64748b" value={editItemLessons} onChangeText={setEditItemLessons} multiline style={[styles.formInput, { height: 70 }]} />
 
-                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría / Etiqueta:</Text>
+                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría:</Text>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
                               {categories.map(cat => (
                                 <TouchableOpacity
@@ -1632,6 +1929,8 @@ export default function App() {
                               ))}
                             </ScrollView>
 
+                            {renderTagSelector(editItemTags, setEditItemTags, "Etiquetas (Plataforma / Tipo de Operación):")}
+
                             <TouchableOpacity
                               style={[styles.availabilityCardToggle, { backgroundColor: editItemIsIdea ? '#1e3a5f' : '#059669', marginTop: 8 }]}
                               onPress={() => setEditItemIsIdea(!editItemIsIdea)}
@@ -1645,7 +1944,7 @@ export default function App() {
                               <TouchableOpacity style={[styles.saveFormBtn, { flex: 1 }]} onPress={handleSaveEdit}>
                                 <Text style={styles.saveFormBtnText}>Guardar Cambios</Text>
                               </TouchableOpacity>
-                              <TouchableOpacity style={[styles.cancelBtn, { flex: 1 }]} onPress={() => setEditingItem(null)}>
+                              <TouchableOpacity style={[styles.cancelBtn, { flex: 1 }]} onPress={() => { setEditingItem(null); setCustomTagInput(''); }}>
                                 <Text style={styles.cancelBtnText}>Cancelar</Text>
                               </TouchableOpacity>
                             </View>
@@ -1662,7 +1961,7 @@ export default function App() {
                             <TextInput placeholder="Diagrama Arquitectura (URL)" placeholderTextColor="#64748b" value={newArchitecture} onChangeText={setNewArchitecture} style={styles.formInput} />
                             <TextInput placeholder="Retos y Lecciones Aprendidas" placeholderTextColor="#64748b" value={newLessons} onChangeText={setNewLessons} multiline style={[styles.formInput, { height: 60 }]} />
                             
-                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría / Etiqueta:</Text>
+                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría:</Text>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
                               {categories.map(cat => (
                                 <TouchableOpacity
@@ -1676,6 +1975,9 @@ export default function App() {
                                 </TouchableOpacity>
                               ))}
                             </ScrollView>
+
+                            {renderTagSelector(newTags, setNewTags, "Etiquetas (Plataforma / Tipo de Operación):")}
+
                             <TouchableOpacity style={styles.saveFormBtn} onPress={handleCreateProject}>
                               <Text style={styles.saveFormBtnText}>Guardar Proyecto en Base de Datos</Text>
                             </TouchableOpacity>
@@ -1691,6 +1993,15 @@ export default function App() {
                               <Text style={{ color: '#94a3b8', fontSize: 12 }}>
                                 Votos: {p.votes_count || 0} | Comentarios: {p.comments?.length || 0}
                               </Text>
+                              {Array.isArray(p.tags) && p.tags.length > 0 && (
+                                <View style={[styles.operationTagsRow, { marginTop: 6, marginBottom: 0 }]}>
+                                  {p.tags.map((tag, idx) => (
+                                    <View key={`${p.id}-admin-tag-${idx}`} style={styles.operationTagPill}>
+                                      <Text style={styles.operationTagText}>🏷️ {tag}</Text>
+                                    </View>
+                                  ))}
+                                </View>
+                              )}
                             </View>
                             <TouchableOpacity
                               style={[styles.statusToggleBadge, { backgroundColor: p.is_active ? '#10b981' : '#64748b' }]}
@@ -1727,7 +2038,7 @@ export default function App() {
                             <TextInput placeholder="URL Imagen de la Idea" placeholderTextColor="#64748b" value={editItemImageUrl} onChangeText={setEditItemImageUrl} style={styles.formInput} />
                             <TextInput placeholder="Visión Técnica / Problema" placeholderTextColor="#64748b" value={editItemDoc} onChangeText={setEditItemDoc} multiline style={[styles.formInput, { height: 70 }]} />
 
-                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría / Etiqueta de la Idea:</Text>
+                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría de la Idea:</Text>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
                               {categories.map(cat => (
                                 <TouchableOpacity
@@ -1742,6 +2053,8 @@ export default function App() {
                               ))}
                             </ScrollView>
 
+                            {renderTagSelector(editItemTags, setEditItemTags, "Etiquetas (Plataforma / Tipo de Operación):")}
+
                             <TouchableOpacity
                               style={[styles.availabilityCardToggle, { backgroundColor: editItemIsIdea ? '#1e3a5f' : '#059669', marginTop: 8 }]}
                               onPress={() => setEditItemIsIdea(!editItemIsIdea)}
@@ -1755,7 +2068,7 @@ export default function App() {
                               <TouchableOpacity style={[styles.saveFormBtn, { flex: 1 }]} onPress={handleSaveEdit}>
                                 <Text style={styles.saveFormBtnText}>Guardar Cambios</Text>
                               </TouchableOpacity>
-                              <TouchableOpacity style={[styles.cancelBtn, { flex: 1 }]} onPress={() => setEditingItem(null)}>
+                              <TouchableOpacity style={[styles.cancelBtn, { flex: 1 }]} onPress={() => { setEditingItem(null); setCustomTagInput(''); }}>
                                 <Text style={styles.cancelBtnText}>Cancelar</Text>
                               </TouchableOpacity>
                             </View>
@@ -1771,7 +2084,7 @@ export default function App() {
                             <TextInput placeholder="URL de Demo o Beta en Vivo (Opcional)" placeholderTextColor="#64748b" value={newIdeaLiveUrl} onChangeText={setNewIdeaLiveUrl} style={styles.formInput} />
                             <TextInput placeholder="URL Imagen de la Idea (Opcional)" placeholderTextColor="#64748b" value={newIdeaImageUrl} onChangeText={setNewIdeaImageUrl} style={styles.formInput} />
 
-                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría / Etiqueta de la Idea:</Text>
+                            <Text style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 6, marginTop: 4 }}>Categoría de la Idea:</Text>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
                               {categories.map(cat => (
                                 <TouchableOpacity
@@ -1785,6 +2098,8 @@ export default function App() {
                                 </TouchableOpacity>
                               ))}
                             </ScrollView>
+
+                            {renderTagSelector(newIdeaTags, setNewIdeaTags, "Etiquetas (Plataforma / Tipo de Operación):")}
 
                             {/* BOTÓN CONECTADO A handleCreateIdea */}
                             <TouchableOpacity style={styles.saveFormBtn} onPress={handleCreateIdea}>
@@ -1810,6 +2125,15 @@ export default function App() {
                                 <Text style={{ color: '#94a3b8', fontSize: 12 }}>
                                   Valoraciones: {i.votes_count || 0} | Comentarios: {i.comments?.length || 0}
                                 </Text>
+                                {Array.isArray(i.tags) && i.tags.length > 0 && (
+                                  <View style={[styles.operationTagsRow, { marginTop: 6, marginBottom: 0 }]}>
+                                    {i.tags.map((tag, idx) => (
+                                      <View key={`${i.id}-admin-tag-${idx}`} style={styles.operationTagPill}>
+                                        <Text style={styles.operationTagText}>🏷️ {tag}</Text>
+                                      </View>
+                                    ))}
+                                  </View>
+                                )}
                               </View>
                               <TouchableOpacity
                                 style={[styles.statusToggleBadge, { backgroundColor: i.is_active ? '#10b981' : '#64748b' }]}
@@ -2029,7 +2353,7 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#090d16',
+    backgroundColor: '#070b14',
   },
   toast: {
     position: 'absolute',
@@ -2176,11 +2500,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#0f172a',
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    backgroundColor: '#090f1c',
     borderBottomWidth: 1,
-    borderBottomColor: '#1e293b',
+    borderBottomColor: '#1a2638',
     gap: 8,
   },
   brandContainer: {
@@ -2189,17 +2513,17 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   brandBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 8,
-    backgroundColor: '#1e293b',
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: '#112330',
     borderWidth: 1,
-    borderColor: '#38bdf8',
+    borderColor: '#2dd4bf',
     alignItems: 'center',
     justifyContent: 'center',
   },
   brandBadgeText: {
-    color: '#38bdf8',
+    color: '#5eead4',
     fontWeight: '900',
     fontSize: 14,
   },
@@ -2232,17 +2556,30 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   socialNavBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    backgroundColor: '#1e293b',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#101b29',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#253548',
   },
   socialNavBtnText: {
-    color: '#cbd5e1',
-    fontSize: 11,
+    color: '#d1d9e4',
+    fontSize: 12,
     fontWeight: '600',
+  },
+  navSectionBtn: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: 'rgba(45, 212, 191, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.3)',
+  },
+  navSectionBtnText: {
+    color: '#5eead4',
+    fontSize: 12,
+    fontWeight: '700',
   },
   adminKeyBtn: {
     paddingHorizontal: 14,
@@ -2257,11 +2594,12 @@ const styles = StyleSheet.create({
   },
 
   scrollContent: {
-    paddingHorizontal: 24,   // Padding lateral adecuado sin ser excesivo
-    paddingBottom: 60,
-    maxWidth: 1600,          // <--- AUMENTAMOS DE 1280 A 1600px PARA ABRIR LA VISTA EN PC
+    paddingHorizontal: 28,
+    paddingBottom: 80,
+    paddingTop: 20,
+    maxWidth: 1360,
     alignSelf: 'center',
-    width: '96%',            // <--- APROVECHA EL 96% DEL ANCHO DE PANTALLA EN CUALQUIER RESOLUCIÓN
+    width: '100%',
     alignItems: 'center',
   },
 
@@ -2269,13 +2607,13 @@ const styles = StyleSheet.create({
   // ESTILOS CARTELERA / BILLBOARD HEADER
   // =========================================================================
   billboardContainer: {
-    marginTop: 20,
-    marginBottom: 32,
-    backgroundColor: '#0f172a',
-    borderRadius: 16,
+    marginTop: 10,
+    marginBottom: 42,
+    backgroundColor: '#0b1321',
+    borderRadius: 26,
     borderWidth: 1,
-    borderColor: '#1e293b',
-    padding: 20, // Padding equilibrado
+    borderColor: '#1c2a3b',
+    padding: 28,
     width: '100%',
     overflow: 'hidden',
   },
@@ -2283,26 +2621,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 24,
-    alignItems: 'center', // Centra la foto y los detalles
-    justifyContent: 'center', // Evita que se recuesten a la izquierda
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
   },
 
   // COLUMNA DE LA FOTO Y BOTÓN CSV
   billboardPosterCol: {
-    width: '100%',
-    maxWidth: 320, // Limitamos el ancho para que en móviles no se deforme
+    width: '32%',
+    minWidth: 250,
+    maxWidth: 360,
     alignSelf: 'center',
     alignItems: 'center',
   },
   billboardPosterFrame: {
     width: '100%',
-    height: 380, // Altura óptima para mostrar rostro y contexto
-    borderRadius: 14,
+    height: 390,
+    borderRadius: 22,
     overflow: 'hidden',
     backgroundColor: '#1e293b',
     position: 'relative',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#2b4350',
   },
   billboardPosterImage: {
     width: '100%',
@@ -2347,37 +2686,95 @@ const styles = StyleSheet.create({
   },
 
   billboardDetailsCol: {
-    flex: 2.4,
+    flex: 1,
     minWidth: 260,
+    paddingTop: 8,
   },
   sectionPillTag: {
     alignSelf: 'flex-start',
-    backgroundColor: '#1e293b',
+    backgroundColor: 'rgba(45, 212, 191, 0.1)',
     borderWidth: 1,
-    borderColor: '#38bdf8',
+    borderColor: 'rgba(45, 212, 191, 0.35)',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 4,
+    borderRadius: 999,
     marginBottom: 12,
   },
   sectionPillTagText: {
-    color: '#38bdf8',
+    color: '#5eead4',
     fontSize: 11,
     fontWeight: 'bold',
     letterSpacing: 0.5,
   },
   billboardMainTitle: {
-    color: '#f8fafc',
-    fontSize: 26,
+    color: '#f2f7fa',
+    fontSize: 40,
     fontWeight: '900',
-    lineHeight: 34,
-    marginBottom: 12,
+    lineHeight: 48,
+    letterSpacing: -0.8,
+    marginBottom: 16,
+  },
+  heroRoleText: {
+    color: '#7c91a8',
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.25,
+    marginBottom: 14,
+  },
+  heroCtaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 20,
+  },
+  heroPrimaryCta: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 11,
+    backgroundColor: '#5eead4',
+  },
+  heroPrimaryCtaText: {
+    color: '#06211f',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  heroSecondaryCta: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: '#2b4350',
+    backgroundColor: '#101b29',
+  },
+  heroSecondaryCtaText: {
+    color: '#d4e3e7',
+    fontSize: 13,
+    fontWeight: '700',
   },
   billboardBioText: {
-    color: '#94a3b8',
-    fontSize: 14,
-    lineHeight: 22,
-    marginBottom: 18,
+    color: '#a9b7c8',
+    fontSize: 15,
+    lineHeight: 25,
+    marginBottom: 22,
+  },
+  heroTechRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 20,
+  },
+  heroTechChip: {
+    backgroundColor: '#111e2a',
+    borderWidth: 1,
+    borderColor: '#253c47',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  heroTechChipText: {
+    color: '#b8d4d4',
+    fontSize: 12,
+    fontWeight: '700',
   },
   trajectoryBox: {
     backgroundColor: '#0f172a',
@@ -2388,11 +2785,11 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   experienceMetricCard: {
-    backgroundColor: '#131d31',
-    borderRadius: 12,
+    backgroundColor: '#101c28',
+    borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: '#233745',
     marginBottom: 20,
   },
   experienceMetricHeader: {
@@ -2401,7 +2798,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   experienceNumber: {
-    color: '#38bdf8',
+    color: '#5eead4',
     fontSize: 42,
     fontWeight: '900',
     lineHeight: 46,
@@ -2510,13 +2907,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   primaryActionBtn: {
-    backgroundColor: '#0284c7',
+    backgroundColor: '#14b8a6',
     paddingHorizontal: 18,
     paddingVertical: 10,
-    borderRadius: 6,
+    borderRadius: 11,
   },
   primaryActionBtnText: {
-    color: '#ffffff',
+    color: '#061412',
     fontSize: 13,
     fontWeight: 'bold',
   },
@@ -2910,6 +3307,128 @@ const styles = StyleSheet.create({
   },
   categoryPillTextActive: {
     color: '#ffffff',
+    fontWeight: 'bold',
+  },
+  tagFilterPillBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: '#131d31',
+    borderWidth: 1,
+    borderColor: '#312e81',
+  },
+  tagFilterPillBtnActive: {
+    backgroundColor: '#6d28d9',
+    borderColor: '#a78bfa',
+  },
+  tagFilterPillText: {
+    color: '#c4b5fd',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  tagFilterPillTextActive: {
+    color: '#ffffff',
+    fontWeight: 'bold',
+  },
+  operationTagsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  operationTagPill: {
+    backgroundColor: 'rgba(139, 92, 246, 0.16)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(167, 139, 250, 0.45)',
+  },
+  operationTagText: {
+    color: '#ddd6fe',
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  tagSelectorContainer: {
+    backgroundColor: '#0b1120',
+    borderRadius: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    marginBottom: 12,
+  },
+  tagSelectorLabel: {
+    color: '#cbd5e1',
+    fontSize: 12,
+    fontWeight: 'bold',
+    marginBottom: 8,
+  },
+  tagSelectorHint: {
+    color: '#64748b',
+    fontSize: 11,
+    fontStyle: 'italic',
+    marginBottom: 8,
+  },
+  selectedTagsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  selectedTagChip: {
+    backgroundColor: '#6d28d9',
+    borderWidth: 1,
+    borderColor: '#a78bfa',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  selectedTagChipText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  suggestedTagsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  suggestedTagChip: {
+    backgroundColor: '#131d31',
+    borderWidth: 1,
+    borderColor: '#334155',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  suggestedTagChipActive: {
+    backgroundColor: 'rgba(139, 92, 246, 0.25)',
+    borderColor: '#a78bfa',
+  },
+  suggestedTagChipText: {
+    color: '#94a3b8',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  suggestedTagChipTextActive: {
+    color: '#e9d5ff',
+    fontWeight: 'bold',
+  },
+  customTagInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  addCustomTagBtn: {
+    backgroundColor: '#7c3aed',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 6,
+  },
+  addCustomTagBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
     fontWeight: 'bold',
   },
   loadingBox: {

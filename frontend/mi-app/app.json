@@ -1,11 +1,14 @@
 {
   "expo": {
     "name": "Portafolio Corrales",
+    "description": "Portafolio profesional de Carlos Andrés Corrales Díaz: desarrollo backend con Python, APIs, bases de datos y automatización con IA.",
+    "githubUrl": "https://github.com/CorralesCarlosA/PORTAFOLIO_PERSONAL",
     "slug": "mi-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#070b14",
     "ios": {
       "supportsTablet": true
     },
@@ -19,7 +22,12 @@
     },
     "web": {
       "name": "Portafolio Corrales",
-      "favicon": "https://github.com/CorralesCarlosA.png",
+      "shortName": "Portafolio CC",
+      "lang": "es-CO",
+      "description": "Conoce los proyectos de Carlos Corrales: backend, APIs REST, datos e inteligencia artificial.",
+      "themeColor": "#070b14",
+      "backgroundColor": "#070b14",
+      "favicon": "./assets/favicon.png",
       "output": "single"
     }
   }

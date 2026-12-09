@@ -134,6 +134,17 @@ export default function ProjectCard({ project, onSelect }) {
             )}
           </View>
 
+          {/* ETIQUETAS DE PLATAFORMA / TIPO DE OPERACIÓN */}
+          {Array.isArray(project.tags) && project.tags.length > 0 && (
+            <View style={styles.operationTagsRow}>
+              {project.tags.map((tag, idx) => (
+                <View key={idx} style={styles.operationTagPill}>
+                  <Text style={styles.operationTagText}>🏷️ {tag}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
           {/* TECNOLOGÍAS */}
           <View style={styles.techStackContainer}>
             {(project.technologies || []).map((t, idx) => (
@@ -192,23 +203,23 @@ export default function ProjectCard({ project, onSelect }) {
 
 const styles = StyleSheet.create({
   pressableContainer: {
-    width: '24%',
+    width: '31.5%',
     minWidth: 260,
-    maxWidth: 380,
-    marginVertical: 8,
+    maxWidth: 420,
+    marginVertical: 10,
   },
   projectCard: {
     width: '100%',
-    backgroundColor: '#1e293b',
-    borderRadius: 16,
+    backgroundColor: '#0e1724',
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#1e3040',
     overflow: 'hidden',
     flexDirection: 'column',
     justifyContent: 'space-between',
   },
   cardImageContainer: {
-    height: 180,
+    height: 210,
     width: '100%',
     position: 'relative',
     backgroundColor: '#0f172a',
@@ -252,14 +263,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cardTitle: {
-    color: '#f8fafc',
-    fontSize: 17,
+    color: '#eff7f8',
+    fontSize: 18,
     fontWeight: 'bold',
     marginBottom: 8,
     lineHeight: 22,
   },
   cardDesc: {
-    color: '#94a3b8',
+    color: '#a3b1c2',
     fontSize: 13,
     lineHeight: 19,
     marginBottom: 10,
@@ -328,6 +339,25 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
   },
+  operationTagsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  operationTagPill: {
+    backgroundColor: 'rgba(139, 92, 246, 0.16)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(167, 139, 250, 0.45)',
+  },
+  operationTagText: {
+    color: '#ddd6fe',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
   techTag: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -347,8 +377,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: '#334155',
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    borderTopColor: '#1d2d3d',
+    backgroundColor: 'rgba(8, 15, 25, 0.72)',
   },
   voteBadge: {
     backgroundColor: '#0f172a',
@@ -384,7 +414,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   liveBtn: {
-    backgroundColor: '#059669',
+    backgroundColor: '#0f766e',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 6,
