@@ -127,12 +127,20 @@ export default function App() {
   const [skillProgress] = useState(new Animated.Value(0));
   // Modales
   const [showAdminModal, setShowAdminModal] = useState(false);
-  const [adminTab, setAdminTab] = useState('projects'); // 'projects' | 'ideas' | 'profile' | 'categories' | 'messages'
+  const [adminTab, setAdminTab] = useState('projects');
 
   // Auth & Admin State
   const [token, setToken] = useState(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [bootstrapAvailable, setBootstrapAvailable] = useState(false);
+  const [showBootstrapForm, setShowBootstrapForm] = useState(false);
+  const [bootstrapKey, setBootstrapKey] = useState('');
+  const [newAdminUsername, setNewAdminUsername] = useState('');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [newAdminPasswordConfirm, setNewAdminPasswordConfirm] = useState('');
+  const [isCreatingAdmin, setIsCreatingAdmin] = useState(false);
   const portfolioScrollRef = useRef(null);
   const projectsSectionY = useRef(0);
 
@@ -307,18 +315,20 @@ export default function App() {
     }
   };
 
-  const fetchAdminProjects = async () => {
-    if (!token) return;
+  const fetchAdminProjects = async (authToken = token) => {
+    if (!authToken) return;
     try {
       const res = await fetch(`${API_URL}/admin/projects`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 'Authorization': `Bearer ${authToken}` }
       });
       if (res.ok) {
         const data = await res.json();
         setAdminProjects(data);
+      } else {
+        console.error(`Error al cargar proyectos administrativos: HTTP ${res.status}`);
       }
     } catch (e) {
-      console.error(e);
+      console.error("Error al cargar proyectos administrativos:", e);
     }
   };
 
@@ -346,18 +356,20 @@ export default function App() {
     }
   };
 
-  const fetchAdminMessages = async () => {
-    if (!token) return;
+  const fetchAdminMessages = async (authToken = token) => {
+    if (!authToken) return;
     try {
       const res = await fetch(`${API_URL}/admin/messages`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 'Authorization': `Bearer ${authToken}` }
       });
       if (res.ok) {
         const data = await res.json();
         setMessages(data);
+      } else {
+        console.error(`Error al cargar mensajes administrativos: HTTP ${res.status}`);
       }
     } catch (e) {
-      console.error(e);
+      console.error("Error al cargar mensajes administrativos:", e);
     }
   };
 
@@ -445,10 +457,12 @@ export default function App() {
 
   // Autenticación Administrador
   const handleLogin = async () => {
+    if (isLoggingIn) return;
     if (!username || !password) {
       alert("Ingresa usuario y contraseña.");
       return;
     }
+    setIsLoggingIn(true);
     try {
       const formData = new FormData();
       formData.append('username', username);
@@ -456,21 +470,119 @@ export default function App() {
 
       const res = await fetch(`${API_URL}/token`, { method: 'POST', body: formData });
       const data = await res.json();
-      if (data.access_token) {
+      if (res.ok && data.access_token) {
         setToken(data.access_token);
         setPassword('');
+        setAdminTab('projects');
+        setShowBootstrapForm(false);
         showToast("Sesión administrativa iniciada correctamente");
-        setTimeout(() => {
-          fetchAdminProjects();
-          fetchAdminMessages();
-        }, 200);
+        await fetchAdminProjects(data.access_token);
+        await fetchAdminMessages(data.access_token);
       } else {
         setPassword('');
-        alert("Usuario o contraseña incorrectos.");
+        alert(data.detail || "No se pudo iniciar sesión. Revisa tus credenciales.");
       }
     } catch (e) {
       setPassword('');
       alert("Error al conectar con el servidor.");
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const openAdminPanel = async () => {
+    setShowAdminModal(true);
+    setShowBootstrapForm(false);
+    try {
+      const status = await fetchWithTimeout(`${API_URL}/admin/bootstrap/status`);
+      setBootstrapAvailable(status.available === true);
+    } catch (e) {
+      setBootstrapAvailable(false);
+      console.error("No se pudo consultar la configuración inicial del panel:", e);
+    }
+    if (token) {
+      fetchAdminProjects(token);
+      fetchAdminMessages(token);
+    }
+  };
+
+  const handleBootstrapAdmin = async () => {
+    if (!bootstrapKey || !newAdminUsername || !newAdminPassword || !newAdminPasswordConfirm) {
+      alert("Completa la clave de configuración, usuario y contraseña.");
+      return;
+    }
+    if (newAdminPassword !== newAdminPasswordConfirm) {
+      alert("Las contraseñas no coinciden.");
+      return;
+    }
+
+    setIsCreatingAdmin(true);
+    try {
+      const formData = new FormData();
+      formData.append('bootstrap_key', bootstrapKey);
+      formData.append('username', newAdminUsername);
+      formData.append('password', newAdminPassword);
+      formData.append('password_confirm', newAdminPasswordConfirm);
+      const res = await fetch(`${API_URL}/admin/bootstrap`, { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok || !data.access_token) {
+        alert(data.detail || "No se pudo crear el usuario inicial.");
+        return;
+      }
+
+      setToken(data.access_token);
+      setBootstrapAvailable(false);
+      setShowBootstrapForm(false);
+      setBootstrapKey('');
+      setNewAdminUsername('');
+      setNewAdminPassword('');
+      setNewAdminPasswordConfirm('');
+      setAdminTab('projects');
+      showToast("Usuario inicial creado; sesión administrativa iniciada.");
+      await fetchAdminProjects(data.access_token);
+      await fetchAdminMessages(data.access_token);
+    } catch (e) {
+      alert("Error al conectar con el servidor para crear el usuario.");
+    } finally {
+      setIsCreatingAdmin(false);
+    }
+  };
+
+  const handleCreateAdminUser = async () => {
+    if (!newAdminUsername || !newAdminPassword || !newAdminPasswordConfirm) {
+      alert("Completa el usuario y la contraseña.");
+      return;
+    }
+    if (newAdminPassword !== newAdminPasswordConfirm) {
+      alert("Las contraseñas no coinciden.");
+      return;
+    }
+
+    setIsCreatingAdmin(true);
+    try {
+      const formData = new FormData();
+      formData.append('username', newAdminUsername);
+      formData.append('password', newAdminPassword);
+      formData.append('password_confirm', newAdminPasswordConfirm);
+      const res = await fetch(`${API_URL}/admin/users`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || "No se pudo crear el usuario.");
+        return;
+      }
+
+      setNewAdminUsername('');
+      setNewAdminPassword('');
+      setNewAdminPasswordConfirm('');
+      showToast(`Usuario "${data.username}" creado correctamente.`);
+    } catch (e) {
+      alert("Error al conectar con el servidor para crear el usuario.");
+    } finally {
+      setIsCreatingAdmin(false);
     }
   };
 
@@ -970,11 +1082,7 @@ export default function App() {
     return matchesTag;
   });
 
-  // Cálculo dinámico de años de experiencia
   const currentYear = new Date().getFullYear();
-  const calculatedExperienceYears = profile?.career_start_year
-    ? Math.max(1, currentYear - profile.career_start_year)
-    : (profile?.experience_years || 5);
 
   const formattedAvatar = avatarPreview
     ? resolveImageUrl(avatarPreview)
@@ -1179,32 +1287,16 @@ export default function App() {
                 ))}
               </View>
 
-              {/* RESUMEN DE TRAYECTORIA */}
-              <View style={styles.experienceMetricCard}>
-                <View style={styles.experienceMetricHeader}>
-                  <Text style={styles.experienceNumber}>{profile?.career_start_year || 2022}</Text>
-                  <View style={styles.experienceLabelBox}>
-                    <Text style={styles.experienceTitle}>Desarrollo de software</Text>
-                    <Text style={styles.experienceSub}>
-                      Proyectos de backend, datos e inteligencia artificial
-                    </Text>
-                  </View>
-                </View>
-                <Text style={styles.experienceDetailDescription}>
-                  Experiencia práctica construyendo arquitecturas backend seguras, optimizando consultas de bases de datos y desarrollando APIs RESTful con buenas prácticas de software.
-                </Text>
-              </View>
-
               {/* RESUMEN PROFESIONAL EN INGLÉS PARA RECLUTADORES INTERNACIONALES */}
               <View style={styles.englishSummaryCard}>
                 <View style={styles.englishSummaryHeader}>
                   <View style={styles.englishBadge}>
                     <Text style={styles.englishBadgeText}>ENGLISH SUMMARY</Text>
                   </View>
-                  <Text style={styles.englishSummaryRole}>Software Engineer &amp; Backend Developer</Text>
+                  <Text style={styles.englishSummaryRole}>Junior Backend Developer</Text>
                 </View>
                 <Text style={styles.englishSummaryText}>
-                  Backend developer focused on Python, FastAPI, and Django REST Framework. Experienced in designing robust RESTful APIs, relational databases (PostgreSQL / SQLite), and AI-driven automation workflows. Open to remote and international opportunities.
+                  I build and document REST APIs with Python, work with relational databases, and automate data workflows. Interested in remote opportunities.
                 </Text>
               </View>
 
@@ -1215,7 +1307,7 @@ export default function App() {
                   <View style={styles.capabilityItem}>
                     <Text style={styles.capabilityDot}>•</Text>
                     <Text style={styles.capabilityText}>
-                      <Text style={styles.capabilityBold}>Backend en Python (FastAPI / Django REST Framework):</Text> Servicios asíncronos y arquitecturas modulares bien documentadas.
+                      <Text style={styles.capabilityBold}>Backend en Python (FastAPI / Django REST Framework):</Text> APIs modulares y documentadas.
                     </Text>
                   </View>
                   <View style={styles.capabilityItem}>
@@ -1227,61 +1319,16 @@ export default function App() {
                   <View style={styles.capabilityItem}>
                     <Text style={styles.capabilityDot}>•</Text>
                     <Text style={styles.capabilityText}>
-                      <Text style={styles.capabilityBold}>Bases de Datos Relacionales:</Text> Modelado y optimización de consultas en PostgreSQL y SQLite con ORM SQLAlchemy.
+                      <Text style={styles.capabilityBold}>Bases de Datos Relacionales:</Text> Persistencia con PostgreSQL o SQLite y SQLAlchemy.
                     </Text>
                   </View>
                   <View style={styles.capabilityItem}>
                     <Text style={styles.capabilityDot}>•</Text>
                     <Text style={styles.capabilityText}>
-                      <Text style={styles.capabilityBold}>Automatización con IA:</Text> Integración de agentes inteligentes, pipelines de procesamiento de datos y modelos de lenguaje.
+                      <Text style={styles.capabilityBold}>Automatización:</Text> Integración de APIs de IA y procesamiento de datos.
                     </Text>
                   </View>
                 </View>
-              </View>
-
-              {/* BOTONES DE ACCIÓN DIRECTA */}
-              <View style={styles.actionButtonsRow}>
-                {profile?.cv_url ? (
-                  <TouchableOpacity
-                    style={styles.primaryActionBtn}
-                    onPress={() => {
-                      const rawUrl = profile.cv_url.trim ? profile.cv_url.trim() : profile.cv_url;
-                      const targetUrl = rawUrl.startsWith('http')
-                        ? rawUrl
-                        : `${API_URL}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
-                      Linking.openURL(targetUrl);
-                    }}
-                  >
-                    <Text style={styles.primaryActionBtnText}>Descargar CV (PDF)</Text>
-                  </TouchableOpacity>
-                ) : null}
-
-                {profile?.email ? (
-                  <TouchableOpacity
-                    style={profile?.cv_url ? styles.secondaryActionBtn : styles.primaryActionBtn}
-                    onPress={() => Linking.openURL(`mailto:${profile.email}`)}
-                  >
-                    <Text style={profile?.cv_url ? styles.secondaryActionBtnText : styles.primaryActionBtnText}>Contactar por Correo</Text>
-                  </TouchableOpacity>
-                ) : null}
-
-                {profile?.phone ? (
-                  <TouchableOpacity
-                    style={styles.secondaryActionBtn}
-                    onPress={() => Linking.openURL(`tel:${profile.phone.replace(/\s+/g, '')}`)}
-                  >
-                    <Text style={styles.secondaryActionBtnText}>Llamar: {profile.phone}</Text>
-                  </TouchableOpacity>
-                ) : null}
-
-                {profile?.github_url ? (
-                  <TouchableOpacity
-                    style={styles.outlineActionBtn}
-                    onPress={() => Linking.openURL(profile.github_url)}
-                  >
-                    <Text style={styles.outlineActionBtnText}>Ver Repositorios en GitHub</Text>
-                  </TouchableOpacity>
-                ) : null}
               </View>
 
             </View>
@@ -1331,54 +1378,42 @@ export default function App() {
             ))}
           </View>
         </View>
-        {/* SECCIÓN DESTACADA: STACK Y PLATAFORMA DE DESPLIEGUE */}
+        {/* SECCIÓN DESTACADA: ARQUITECTURA DE LA PLATAFORMA */}
         <View style={styles.portfolioTechFullCard}>
           <View style={styles.portfolioTechHeader}>
             <View style={styles.techBadgePill}>
-              <Text style={styles.techBadgePillText}>INFRAESTRUCTURA & DESPLIEGUE EN LA NUBE</Text>
+              <Text style={styles.techBadgePillText}>ARQUITECTURA</Text>
             </View>
             <Text style={styles.portfolioTechTitle}>
-              ¿Cómo y dónde está desplegado este portafolio?
+              Stack de la plataforma
             </Text>
             <Text style={styles.portfolioTechSubtitle}>
-              Arquitectura desacoplada en producción utilizando plataformas Cloud de alto rendimiento.
+              Interfaz web conectada a una API y persistencia relacional configurable.
             </Text>
           </View>
 
           <View style={styles.portfolioTechGrid}>
-            {/* FRONTEND - VERCEL */}
             <View style={styles.techSpecBox}>
-              <View style={styles.platformBadge}>
-                <Text style={styles.platformBadgeText}>Alojado en Vercel</Text>
-              </View>
               <Text style={styles.techSpecCategory}>Frontend Web</Text>
-              <Text style={styles.techSpecMain}>React Native / Expo Web</Text>
+              <Text style={styles.techSpecMain}>React Native · Expo Web</Text>
               <Text style={styles.techSpecDesc}>
-                Compilado como Single Page Application (SPA) y desplegado con integración continua (CI/CD) en Vercel para garantizar baja latencia y distribución global por CDN.
+                Interfaz adaptable construida con React Native y publicada para navegadores mediante Expo.
               </Text>
             </View>
 
-            {/* BACKEND - RENDER */}
             <View style={styles.techSpecBox}>
-              <View style={styles.platformBadge}>
-                <Text style={styles.platformBadgeText}>Alojado en Render</Text>
-              </View>
               <Text style={styles.techSpecCategory}>Backend API REST</Text>
               <Text style={styles.techSpecMain}>Python & FastAPI</Text>
               <Text style={styles.techSpecDesc}>
-                Servicio web asíncrono ejecutado en un entorno contenedorizado dentro de Render, gestionando autenticación JWT, peticiones CORS y endpoints RESTful.
+                API REST con autenticación JWT, configuración CORS y documentación OpenAPI.
               </Text>
             </View>
 
-            {/* BASE DE DATOS - SUPABASE */}
             <View style={styles.techSpecBox}>
-              <View style={styles.platformBadge}>
-                <Text style={styles.platformBadgeText}>Base de Datos en Supabase</Text>
-              </View>
               <Text style={styles.techSpecCategory}>Persistencia Relacional</Text>
-              <Text style={styles.techSpecMain}>PostgreSQL (SQLAlchemy)</Text>
+              <Text style={styles.techSpecMain}>SQLAlchemy · SQLite / PostgreSQL</Text>
               <Text style={styles.techSpecDesc}>
-                Base de datos gestionada en la nube con Supabase, administrada mediante el ORM SQLAlchemy para asegurar la integridad de proyectos, votos y mensajes.
+                La conexión se configura con DATABASE_URL; SQLite es el valor local predeterminado y PostgreSQL también está soportado.
               </Text>
             </View>
           </View>
@@ -1639,17 +1674,13 @@ export default function App() {
           )}
         </View>
 
-        {/* PUNTO OCULTO DE ACCESO AL PANEL DE ADMINISTRADOR */}
         <TouchableOpacity
           style={styles.hiddenAdminDot}
-          onPress={() => {
-            setShowAdminModal(true);
-            if (token) {
-              fetchAdminProjects();
-              fetchAdminMessages();
-            }
-          }}
-          activeOpacity={0.4}
+          accessibilityRole="button"
+          accessibilityLabel="Acceso al panel administrativo"
+          hitSlop={12}
+          onPress={openAdminPanel}
+          activeOpacity={0.75}
         />
 
         <View style={styles.backendNoticeBar}>
@@ -1824,6 +1855,10 @@ export default function App() {
                     placeholderTextColor="#64748b"
                     value={username}
                     onChangeText={setUsername}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="username"
+                    accessibilityLabel="Usuario administrativo"
                     style={styles.formInput}
                   />
                   <Text style={{ color: '#cbd5e1', marginBottom: 6, fontSize: 13 }}>Contraseña:</Text>
@@ -1833,11 +1868,98 @@ export default function App() {
                     placeholderTextColor="#64748b"
                     value={password}
                     onChangeText={setPassword}
+                    autoCapitalize="none"
+                    autoComplete="current-password"
+                    accessibilityLabel="Contraseña administrativa"
+                    onSubmitEditing={handleLogin}
                     style={styles.formInput}
                   />
-                  <TouchableOpacity style={styles.loginActionBtn} onPress={handleLogin}>
-                    <Text style={styles.loginActionBtnText}>Iniciar Sesión Administrativa</Text>
+                  <TouchableOpacity
+                    style={[styles.loginActionBtn, isLoggingIn && { opacity: 0.6 }]}
+                    onPress={handleLogin}
+                    disabled={isLoggingIn}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.loginActionBtnText}>
+                      {isLoggingIn ? "Verificando..." : "Iniciar Sesión Administrativa"}
+                    </Text>
                   </TouchableOpacity>
+
+                  {bootstrapAvailable ? (
+                    <View style={{ marginTop: 20 }}>
+                      <TouchableOpacity
+                        onPress={() => setShowBootstrapForm(!showBootstrapForm)}
+                        accessibilityRole="button"
+                      >
+                        <Text style={{ color: '#38bdf8', fontWeight: '700', fontSize: 13 }}>
+                          {showBootstrapForm ? "Cancelar creación inicial" : "Crear primer usuario"}
+                        </Text>
+                      </TouchableOpacity>
+
+                      {showBootstrapForm ? (
+                        <View style={styles.editCardHighlight}>
+                          <Text style={styles.adminFormHeading}>Configurar el primer usuario administrativo</Text>
+                          <Text style={{ color: '#94a3b8', fontSize: 12, marginBottom: 10 }}>
+                            Ingresa la clave temporal configurada en el servidor. Esta opción se desactiva después del primer uso.
+                          </Text>
+                          <TextInput
+                            placeholder="Clave inicial del servidor"
+                            placeholderTextColor="#64748b"
+                            value={bootstrapKey}
+                            onChangeText={setBootstrapKey}
+                            secureTextEntry
+                            autoCapitalize="none"
+                            autoComplete="off"
+                            accessibilityLabel="Clave de configuración inicial"
+                            style={styles.formInput}
+                          />
+                          <TextInput
+                            placeholder="Nuevo usuario (3–32 caracteres)"
+                            placeholderTextColor="#64748b"
+                            value={newAdminUsername}
+                            onChangeText={setNewAdminUsername}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            autoComplete="username"
+                            accessibilityLabel="Nuevo usuario administrador"
+                            style={styles.formInput}
+                          />
+                          <TextInput
+                            placeholder="Contraseña (mínimo 14 caracteres)"
+                            placeholderTextColor="#64748b"
+                            value={newAdminPassword}
+                            onChangeText={setNewAdminPassword}
+                            secureTextEntry
+                            autoCapitalize="none"
+                            autoComplete="new-password"
+                            accessibilityLabel="Contraseña del nuevo administrador"
+                            style={styles.formInput}
+                          />
+                          <TextInput
+                            placeholder="Confirmar contraseña"
+                            placeholderTextColor="#64748b"
+                            value={newAdminPasswordConfirm}
+                            onChangeText={setNewAdminPasswordConfirm}
+                            secureTextEntry
+                            autoCapitalize="none"
+                            autoComplete="new-password"
+                            accessibilityLabel="Confirmación de contraseña"
+                            style={styles.formInput}
+                          />
+                          <TouchableOpacity
+                            style={[styles.loginActionBtn, isCreatingAdmin && { opacity: 0.6 }]}
+                            onPress={handleBootstrapAdmin}
+                            disabled={isCreatingAdmin}
+                            accessibilityRole="button"
+                          >
+                            <Text style={styles.loginActionBtnText}>
+                              {isCreatingAdmin ? "Creando usuario..." : "Crear usuario inicial"}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
                 </View>
               ) : (
                 <View style={{ flex: 1 }}>
@@ -1885,6 +2007,15 @@ export default function App() {
                     >
                       <Text style={[styles.adminTabButtonText, adminTab === 'messages' && styles.adminTabButtonTextActive]}>
                         Mensajes ({messages.length})
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.adminTabButton, adminTab === 'users' && styles.adminTabButtonActive]}
+                      onPress={() => setAdminTab('users')}
+                    >
+                      <Text style={[styles.adminTabButtonText, adminTab === 'users' && styles.adminTabButtonTextActive]}>
+                        Usuarios
                       </Text>
                     </TouchableOpacity>
 
@@ -2331,6 +2462,58 @@ export default function App() {
                       </View>
                     )}
 
+                    {adminTab === 'users' && (
+                      <View>
+                        <Text style={styles.adminFormHeading}>Crear usuario administrador</Text>
+                        <Text style={{ color: '#94a3b8', fontSize: 12, marginBottom: 14 }}>
+                          El nuevo usuario podrá iniciar sesión y gestionar el mismo portafolio.
+                        </Text>
+                        <TextInput
+                          placeholder="Usuario (3-32 caracteres)"
+                          placeholderTextColor="#64748b"
+                          value={newAdminUsername}
+                          onChangeText={setNewAdminUsername}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          autoComplete="username"
+                          accessibilityLabel="Nombre del nuevo usuario"
+                          style={styles.formInput}
+                        />
+                        <TextInput
+                          placeholder="Contraseña (mínimo 14 caracteres)"
+                          placeholderTextColor="#64748b"
+                          value={newAdminPassword}
+                          onChangeText={setNewAdminPassword}
+                          secureTextEntry
+                          autoCapitalize="none"
+                          autoComplete="new-password"
+                          accessibilityLabel="Contraseña del nuevo usuario"
+                          style={styles.formInput}
+                        />
+                        <TextInput
+                          placeholder="Confirmar contraseña"
+                          placeholderTextColor="#64748b"
+                          value={newAdminPasswordConfirm}
+                          onChangeText={setNewAdminPasswordConfirm}
+                          secureTextEntry
+                          autoCapitalize="none"
+                          autoComplete="new-password"
+                          accessibilityLabel="Confirmación de contraseña del nuevo usuario"
+                          style={styles.formInput}
+                        />
+                        <TouchableOpacity
+                          style={[styles.loginActionBtn, isCreatingAdmin && { opacity: 0.6 }]}
+                          onPress={handleCreateAdminUser}
+                          disabled={isCreatingAdmin}
+                          accessibilityRole="button"
+                        >
+                          <Text style={styles.loginActionBtnText}>
+                            {isCreatingAdmin ? "Creando usuario..." : "Crear usuario"}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+
                   </ScrollView>
                 </View>
               )}
@@ -2581,18 +2764,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  adminKeyBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 6,
-    backgroundColor: '#0284c7',
-  },
-  adminKeyText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-
   scrollContent: {
     paddingHorizontal: 28,
     paddingBottom: 80,
@@ -3253,13 +3424,14 @@ const styles = StyleSheet.create({
   // ESTILOS SECCIÓN PROYECTOS
   // =========================================================================
   hiddenAdminDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#1e293b',
     alignSelf: 'center',
-    marginBottom: 10,
-    opacity: 0.3,
+    width: 8,
+    height: 8,
+    marginTop: 16,
+    marginBottom: 8,
+    borderRadius: 4,
+    backgroundColor: '#0284c7',
+    opacity: 0.65,
   },
   projectsSectionContainer: {
     marginBottom: 40,
