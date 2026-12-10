@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, Depends, HTTPException, Request, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
@@ -13,10 +13,21 @@ from sqlalchemy import (
     Boolean,
     inspect,
     text,
+    UniqueConstraint,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, sessionmaker, Session, relationship
 from datetime import datetime, timedelta
 from typing import Optional
+from collections import defaultdict, deque
+from threading import Lock
+from time import monotonic
+from math import ceil
+from secrets import token_urlsafe
+from uuid import uuid4
+import hashlib
+import hmac
+import re
 from jose import JWTError, jwt
 import bcrypt
 import os
@@ -30,9 +41,21 @@ DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./portfolio.db")
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
-SECRET_KEY = os.getenv("SECRET_KEY") or "development-only-secret-change-me"
+IS_PRODUCTION = os.getenv("ENVIRONMENT", "").lower() in ("production", "prod") or os.getenv("RENDER", "").lower() == "true"
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if IS_PRODUCTION and not SECRET_KEY:
+    raise RuntimeError("SECRET_KEY debe configurarse antes de iniciar en producción.")
+if SECRET_KEY == "development-only-secret-change-me":
+    raise RuntimeError("La clave de desarrollo ya conocida no se puede usar.")
+if SECRET_KEY and len(SECRET_KEY.encode("utf-8")) < 32:
+    raise RuntimeError("SECRET_KEY debe tener al menos 32 bytes.")
+if not SECRET_KEY:
+    SECRET_KEY = token_urlsafe(48)
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 600
+ACCESS_TOKEN_EXPIRE_MINUTES = max(1, int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")))
+ADMIN_BOOTSTRAP_KEY = os.getenv("ADMIN_BOOTSTRAP_KEY", "").strip()
+if ADMIN_BOOTSTRAP_KEY and len(ADMIN_BOOTSTRAP_KEY.encode("utf-8")) < 32:
+    raise RuntimeError("ADMIN_BOOTSTRAP_KEY debe tener al menos 32 bytes.")
 
 engine_kwargs = {}
 if "sqlite" in DATABASE_URL:
@@ -100,12 +123,97 @@ def parse_bool(val) -> bool:
     return False
 
 
+DEFAULT_OPERATION_TAGS = [
+    "Web",
+    "Análisis de Datos",
+    "Robótica",
+    "Móvil",
+    "Backend / API",
+    "IA & Automatización",
+    "IoT / Hardware",
+    "Desktop",
+    "Cloud / DevOps",
+]
+
+
+def parse_tags(raw_tags: Optional[str]) -> list[str]:
+    if not raw_tags:
+        return []
+    items: list[str]
+    stripped = raw_tags.strip()
+    if stripped.startswith("[") and stripped.endswith("]"):
+        import json
+
+        try:
+            parsed = json.loads(stripped)
+            items = [str(item) for item in parsed] if isinstance(parsed, list) else []
+        except Exception:
+            items = stripped.split(",")
+    else:
+        items = stripped.split(",")
+
+    seen = set()
+    result = []
+    for item in items:
+        clean = " ".join(item.strip().split())
+        if not clean:
+            continue
+        key = clean.lower()
+        if key not in seen:
+            seen.add(key)
+            result.append(clean)
+    return result
+
+
+def serialize_tags(raw_tags: Optional[str]) -> str:
+    return ", ".join(parse_tags(raw_tags))
+
+
+def serialize_project(p: "Project", default_category_name: str = "") -> dict:
+    return {
+        "id": p.id,
+        "title": p.title,
+        "description": p.description,
+        "problem_document": p.problem_document or "",
+        "repository_url": p.repository_url or "",
+        "image_url": p.image_url or "",
+        "category_id": p.category_id,
+        "category_name": p.category.name if p.category else default_category_name,
+        "votes_count": p.votes_count or 0,
+        "is_active": p.is_active,
+        "is_idea": bool(p.is_idea),
+        "live_url": p.live_url or "",
+        "impact_statement": p.impact_statement or "",
+        "architecture_image_url": p.architecture_image_url or "",
+        "lessons_learned": p.lessons_learned or "",
+        "tags": parse_tags(getattr(p, "tags", "")),
+        "media": [
+            {"id": m.id, "file_path": m.file_path, "media_type": m.media_type}
+            for m in p.media
+        ],
+        "technologies": [
+            {"id": t.id, "name": t.name, "icon_url": t.icon_url}
+            for t in p.technologies
+        ],
+        "comments": [
+            {"id": c.id, "author": c.author, "content": c.content}
+            for c in p.comments
+        ],
+    }
+
+
 # --- MODELOS ORM ---
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, nullable=False)
     hashed_password = Column(String, nullable=False)
+
+
+class AdminBootstrapState(Base):
+    __tablename__ = "admin_bootstrap_state"
+    id = Column(Integer, primary_key=True)
+    consumed = Column(Boolean, nullable=False, default=False)
 
 
 class Profile(Base):
@@ -194,11 +302,14 @@ class Project(Base):
     impact_statement = Column(String, default="")
     architecture_image_url = Column(String, default="")
     lessons_learned = Column(Text, default="")
+    tags = Column(Text, default="")
+    contribution = Column(Text, default="")
 
     category = relationship("Category", back_populates="projects")
     media = relationship("Media", back_populates="project", cascade="all, delete")
     comments = relationship("Comment", back_populates="project", cascade="all, delete")
     technologies = relationship("Technology", secondary=project_technologies)
+    votes = relationship("ProjectVote", back_populates="project", cascade="all, delete")
 
 
 class Media(Base):
@@ -225,6 +336,15 @@ class PrivateMessage(Base):
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=True)
     sender_email = Column(String, nullable=False)
     message = Column(Text, nullable=False)
+
+
+class ProjectVote(Base):
+    __tablename__ = "project_votes"
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    voter_hash = Column(String(64), nullable=False)
+    __table_args__ = (UniqueConstraint("project_id", "voter_hash", name="uq_project_vote_voter"),)
+    project = relationship("Project", back_populates="votes")
 
 
 Base.metadata.create_all(bind=engine)
@@ -308,6 +428,18 @@ def auto_migrate():
                             "ALTER TABLE projects ADD COLUMN lessons_learned TEXT DEFAULT ''"
                         )
                     )
+                if "tags" not in proj_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE projects ADD COLUMN tags TEXT DEFAULT ''"
+                        )
+                    )
+                if "contribution" not in proj_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE projects ADD COLUMN contribution TEXT DEFAULT ''"
+                        )
+                    )
     except Exception as e:
         print("Auto-migrate note:", e)
 
@@ -316,12 +448,30 @@ auto_migrate()
 
 app = FastAPI(title="Portfolio API")
 
+DEFAULT_CORS_ORIGINS = [
+    "https://corralescarlosa.github.io",
+    "http://localhost:19006",
+    "http://localhost:8081",
+    "http://127.0.0.1:19006",
+    "http://127.0.0.1:8081",
+]
+configured_origins = os.getenv("CORS_ORIGINS", "").strip()
+if IS_PRODUCTION and not configured_origins:
+    raise RuntimeError("CORS_ORIGINS debe listar los dominios del frontend en producción.")
+ALLOWED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in (configured_origins.split(",") if configured_origins else DEFAULT_CORS_ORIGINS)
+    if origin.strip()
+]
+if IS_PRODUCTION and "*" in ALLOWED_ORIGINS:
+    raise RuntimeError("CORS_ORIGINS no puede permitir todos los dominios en producción.")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 os.makedirs("uploads", exist_ok=True)
@@ -341,9 +491,13 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 
 def verify_password(plain_password, hashed_password):
-    return bcrypt.checkpw(
-        plain_password.encode("utf-8"), hashed_password.encode("utf-8")
-    )
+    try:
+        password_bytes = plain_password.encode("utf-8")
+        if len(password_bytes) > 72:
+            return False
+        return bcrypt.checkpw(password_bytes, hashed_password.encode("utf-8"))
+    except (AttributeError, TypeError, ValueError):
+        return False
 
 
 def create_access_token(data: dict):
@@ -369,15 +523,171 @@ def get_current_user(
     return user
 
 
+LOGIN_WINDOW_SECONDS = 15 * 60
+LOGIN_MAX_ATTEMPTS = 5
+login_attempts = defaultdict(deque)
+login_attempts_lock = Lock()
+
+
+def enforce_login_limit(client_key: str) -> None:
+    now = monotonic()
+    with login_attempts_lock:
+        attempts = login_attempts[client_key]
+        while attempts and now - attempts[0] >= LOGIN_WINDOW_SECONDS:
+            attempts.popleft()
+        if len(attempts) >= LOGIN_MAX_ATTEMPTS:
+            retry_after = max(1, ceil(LOGIN_WINDOW_SECONDS - (now - attempts[0])))
+            raise HTTPException(
+                status_code=429,
+                detail="Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+
+def record_failed_login(client_key: str) -> None:
+    now = monotonic()
+    with login_attempts_lock:
+        if len(login_attempts) >= 1024:
+            for key, attempts in list(login_attempts.items()):
+                while attempts and now - attempts[0] >= LOGIN_WINDOW_SECONDS:
+                    attempts.popleft()
+                if not attempts:
+                    login_attempts.pop(key, None)
+        login_attempts[client_key].append(now)
+
+
+def clear_login_attempts(client_key: str) -> None:
+    with login_attempts_lock:
+        login_attempts.pop(client_key, None)
+
+
 @app.post("/token")
 def login(
-    form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)
+    request: Request,
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
 ):
+    client_key = request.client.host if request.client else "unknown"
+    enforce_login_limit(client_key)
     user = db.query(User).filter(User.username == form_data.username).first()
     if not user or not verify_password(form_data.password, user.hashed_password):
+        record_failed_login(client_key)
         raise HTTPException(status_code=400, detail="Usuario o contraseña incorrectos")
+    clear_login_attempts(client_key)
     token = create_access_token(data={"sub": user.username})
     return {"access_token": token, "token_type": "bearer"}
+
+
+ADMIN_USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{3,32}$")
+
+
+def prepare_admin_user(username: str, password: str, password_confirm: str) -> User:
+    username = username.strip()
+    if not ADMIN_USERNAME_PATTERN.fullmatch(username):
+        raise HTTPException(
+            status_code=400,
+            detail="El usuario debe tener entre 3 y 32 caracteres: letras, números, punto, guion o guion bajo.",
+        )
+    if not hmac.compare_digest(password, password_confirm):
+        raise HTTPException(status_code=400, detail="Las contraseñas no coinciden.")
+    password_bytes = password.encode("utf-8")
+    if len(password) < 14 or len(password_bytes) > 72:
+        raise HTTPException(
+            status_code=400,
+            detail="La contraseña debe tener al menos 14 caracteres y no superar 72 bytes.",
+        )
+    password_hash = bcrypt.hashpw(password_bytes, bcrypt.gensalt()).decode("utf-8")
+    return User(username=username, hashed_password=password_hash)
+
+
+@app.get("/admin/bootstrap/status")
+def get_admin_bootstrap_status(db: Session = Depends(get_db)):
+    state = (
+        db.query(AdminBootstrapState)
+        .filter(AdminBootstrapState.id == 1)
+        .first()
+    )
+    return {
+        "available": bool(ADMIN_BOOTSTRAP_KEY and not (state and state.consumed))
+    }
+
+
+@app.post("/admin/bootstrap", status_code=201)
+def bootstrap_admin(
+    request: Request,
+    username: str = Form(...),
+    password: str = Form(...),
+    password_confirm: str = Form(...),
+    bootstrap_key: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    if not ADMIN_BOOTSTRAP_KEY:
+        raise HTTPException(status_code=404, detail="La configuración inicial está deshabilitada.")
+
+    client_key = request.client.host if request.client else "unknown"
+    enforce_login_limit(client_key)
+    state = (
+        db.query(AdminBootstrapState)
+        .filter(AdminBootstrapState.id == 1)
+        .with_for_update()
+        .first()
+    )
+    if state and state.consumed:
+        raise HTTPException(status_code=409, detail="La configuración inicial ya fue utilizada.")
+    if not hmac.compare_digest(bootstrap_key, ADMIN_BOOTSTRAP_KEY):
+        record_failed_login(client_key)
+        raise HTTPException(status_code=403, detail="Clave de configuración incorrecta.")
+
+    new_user = prepare_admin_user(username, password, password_confirm)
+    if db.query(User.id).filter(User.username == new_user.username).first():
+        raise HTTPException(status_code=409, detail="Ese nombre de usuario ya existe.")
+
+    if state is None:
+        state = AdminBootstrapState(id=1, consumed=True)
+        db.add(state)
+    else:
+        state.consumed = True
+    db.add(new_user)
+    if new_user.username != "Berbeny":
+        db.query(User).filter(User.username == "Berbeny").delete(
+            synchronize_session=False
+        )
+
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="La cuenta ya existe o la configuración inicial acaba de completarse.",
+        ) from exc
+
+    clear_login_attempts(client_key)
+    return {
+        "access_token": create_access_token(data={"sub": new_user.username}),
+        "token_type": "bearer",
+    }
+
+
+@app.post("/admin/users", status_code=201)
+def create_admin_user(
+    username: str = Form(...),
+    password: str = Form(...),
+    password_confirm: str = Form(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    new_user = prepare_admin_user(username, password, password_confirm)
+    if db.query(User.id).filter(User.username == new_user.username).first():
+        raise HTTPException(status_code=409, detail="Ese nombre de usuario ya existe.")
+
+    db.add(new_user)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Ese nombre de usuario ya existe.") from exc
+    return {"username": new_user.username}
 
 
 # --- ENDPOINTS PÚBLICOS DE PERFIL Y PROYECTOS ---
@@ -420,6 +730,24 @@ def get_categories(db: Session = Depends(get_db)):
     return db.query(Category).all()
 
 
+@app.get("/tags")
+def get_tags(db: Session = Depends(get_db)):
+    seen = set()
+    tags = []
+    for tag in DEFAULT_OPERATION_TAGS:
+        key = tag.lower()
+        if key not in seen:
+            seen.add(key)
+            tags.append(tag)
+    for (raw_tags,) in db.query(Project.tags).all():
+        for tag in parse_tags(raw_tags):
+            key = tag.lower()
+            if key not in seen:
+                seen.add(key)
+                tags.append(tag)
+    return tags
+
+
 @app.get("/projects")
 def get_projects(db: Session = Depends(get_db)):
     # Solo proyectos activos terminados para clientes (is_idea == False)
@@ -428,84 +756,18 @@ def get_projects(db: Session = Depends(get_db)):
         .filter(Project.is_active.is_(True), Project.is_idea.is_(False))
         .all()
     )
-    result = []
-    for p in projects:
-        result.append(
-            {
-                "id": p.id,
-                "title": p.title,
-                "description": p.description,
-                "problem_document": p.problem_document or "",
-                "repository_url": p.repository_url or "",
-                "image_url": p.image_url or "",
-                "category_id": p.category_id,
-                "category_name": p.category.name if p.category else "",
-                "votes_count": p.votes_count or 0,
-                "is_active": p.is_active,
-                "is_idea": False,
-                "live_url": p.live_url or "",
-                "impact_statement": p.impact_statement or "",
-                "architecture_image_url": p.architecture_image_url or "",
-                "lessons_learned": p.lessons_learned or "",
-                "media": [
-                    {"id": m.id, "file_path": m.file_path, "media_type": m.media_type}
-                    for m in p.media
-                ],
-                "technologies": [
-                    {"id": t.id, "name": t.name, "icon_url": t.icon_url}
-                    for t in p.technologies
-                ],
-                "comments": [
-                    {"id": c.id, "author": c.author, "content": c.content}
-                    for c in p.comments
-                ],
-            }
-        )
-    return result
+    return [serialize_project(p) for p in projects]
 
 
 @app.get("/ideas")
 def get_ideas(db: Session = Depends(get_db)):
-    # Solo ideas de desarrollo activas (is_idea == True)
+    # Solo ideas de desarrollo / proyectos en ejecución activos (is_idea == True)
     ideas = (
         db.query(Project)
         .filter(Project.is_active.is_(True), Project.is_idea.is_(True))
         .all()
     )
-    result = []
-    for p in ideas:
-        result.append(
-            {
-                "id": p.id,
-                "title": p.title,
-                "description": p.description,
-                "problem_document": p.problem_document or "",
-                "repository_url": p.repository_url or "",
-                "image_url": p.image_url or "",
-                "category_id": p.category_id,
-                "category_name": p.category.name if p.category else "Innovación",
-                "votes_count": p.votes_count or 0,
-                "is_active": p.is_active,
-                "is_idea": True,
-                "live_url": p.live_url or "",
-                "impact_statement": p.impact_statement or "",
-                "architecture_image_url": p.architecture_image_url or "",
-                "lessons_learned": p.lessons_learned or "",
-                "media": [
-                    {"id": m.id, "file_path": m.file_path, "media_type": m.media_type}
-                    for m in p.media
-                ],
-                "technologies": [
-                    {"id": t.id, "name": t.name, "icon_url": t.icon_url}
-                    for t in p.technologies
-                ],
-                "comments": [
-                    {"id": c.id, "author": c.author, "content": c.content}
-                    for c in p.comments
-                ],
-            }
-        )
-    return result
+    return [serialize_project(p, default_category_name="Innovación") for p in ideas]
 
 
 @app.post("/projects/{project_id}/vote")
@@ -701,40 +963,7 @@ def admin_get_all_projects(
     current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     projects = db.query(Project).all()
-    result = []
-    for p in projects:
-        result.append(
-            {
-                "id": p.id,
-                "title": p.title,
-                "description": p.description,
-                "problem_document": p.problem_document or "",
-                "repository_url": p.repository_url or "",
-                "image_url": p.image_url or "",
-                "category_id": p.category_id,
-                "category_name": p.category.name if p.category else "",
-                "votes_count": p.votes_count or 0,
-                "is_active": p.is_active,
-                "is_idea": p.is_idea,
-                "live_url": p.live_url or "",
-                "impact_statement": p.impact_statement or "",
-                "architecture_image_url": p.architecture_image_url or "",
-                "lessons_learned": p.lessons_learned or "",
-                "media": [
-                    {"id": m.id, "file_path": m.file_path, "media_type": m.media_type}
-                    for m in p.media
-                ],
-                "technologies": [
-                    {"id": t.id, "name": t.name, "icon_url": t.icon_url}
-                    for t in p.technologies
-                ],
-                "comments": [
-                    {"id": c.id, "author": c.author, "content": c.content}
-                    for c in p.comments
-                ],
-            }
-        )
-    return result
+    return [serialize_project(p) for p in projects]
 
 
 @app.post("/admin/projects")
@@ -753,6 +982,7 @@ def create_project(
     architecture_image_url: Optional[str] = Form(None),
     architecture_file: Optional[UploadFile] = File(None),
     lessons_learned: str = Form(""),
+    tags: str = Form(""),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -787,11 +1017,12 @@ def create_project(
         impact_statement=impact_statement,
         architecture_image_url=final_arch_url,
         lessons_learned=lessons_learned,
+        tags=serialize_tags(tags),
     )
     db.add(project)
     db.commit()
     db.refresh(project)
-    return project
+    return serialize_project(project)
 
 
 @app.put("/admin/projects/{project_id}")
@@ -811,6 +1042,7 @@ def update_project(
     architecture_image_url: Optional[str] = Form(None),
     architecture_file: Optional[UploadFile] = File(None),
     lessons_learned: str = Form(""),
+    tags: Optional[str] = Form(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -828,6 +1060,8 @@ def update_project(
     project.impact_statement = impact_statement
     project.lessons_learned = lessons_learned
     project.live_url = live_url.strip() if live_url else ""
+    if tags is not None:
+        project.tags = serialize_tags(tags)
 
     if image_file and image_file.filename:
         file_ext = os.path.splitext(image_file.filename)[1].lower() or ".png"
@@ -851,7 +1085,7 @@ def update_project(
 
     db.commit()
     db.refresh(project)
-    return project
+    return serialize_project(project)
 
 
 @app.put("/admin/projects/{project_id}/status")
