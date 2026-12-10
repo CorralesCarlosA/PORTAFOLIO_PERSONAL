@@ -12,7 +12,8 @@ import {
   ActivityIndicator,
   Modal,
   Platform,
-  Animated
+  Animated,
+  useWindowDimensions
 } from 'react-native';
 
 const getDefaultApiUrl = () => {
@@ -107,6 +108,9 @@ const mergeUniqueTags = (...tagGroups) => {
 };
 
 export default function App() {
+  const { width: viewportWidth } = useWindowDimensions();
+  const isMobile = viewportWidth < 720;
+
   // Estado del Perfil
   const [profile, setProfile] = useState(null);
 
@@ -1141,8 +1145,8 @@ export default function App() {
       ) : null}
 
       {/* NAVBAR SUPERIOR EJECUTIVO (SIN FOTO REPETIDA NI REDUNDANCIA) */}
-      <View style={styles.navbar}>
-        <View style={styles.brandContainer}>
+      <View style={[styles.navbar, isMobile && styles.navbarMobile]}>
+        <View style={[styles.brandContainer, isMobile && styles.brandContainerMobile]}>
           <View style={styles.brandBadge}>
             <Text style={styles.brandBadgeText}>CC</Text>
           </View>
@@ -1157,7 +1161,7 @@ export default function App() {
           </View>
         </View>
 
-        <View style={styles.navLinks}>
+        <View style={[styles.navLinks, isMobile && styles.navLinksMobile]}>
           <TouchableOpacity
             style={styles.navSectionBtn}
             accessibilityRole="button"
@@ -1181,7 +1185,7 @@ export default function App() {
 
       <ScrollView
         ref={portfolioScrollRef}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, isMobile && styles.scrollContentMobile]}
         showsVerticalScrollIndicator={false}
         onScroll={handleScroll}
         scrollEventThrottle={16}>
@@ -1189,12 +1193,12 @@ export default function App() {
         {/* ========================================================================= */}
         {/* PRIMER DIV GRANDE: CARTELERA DE EXPERIENCIA Y CAPACIDADES TÉCNICAS         */}
         {/* ========================================================================= */}
-        <View style={styles.billboardContainer}>
-          <View style={styles.billboardGrid}>
+        <View style={[styles.billboardContainer, isMobile && styles.billboardContainerMobile]}>
+          <View style={[styles.billboardGrid, isMobile && styles.billboardGridMobile]}>
 
             {/* COLUMNA 1: FOTO EN MARCO DE CARTELERA PANORÁMICA */}
-            <View style={styles.billboardPosterCol}>
-              <View style={styles.billboardPosterFrame}>
+            <View style={[styles.billboardPosterCol, isMobile && styles.billboardPosterColMobile]}>
+              <View style={[styles.billboardPosterFrame, isMobile && styles.billboardPosterFrameMobile]}>
                 <Image
                   source={{ uri: formattedAvatar }}
                   style={styles.billboardPosterImage}
@@ -1243,12 +1247,12 @@ export default function App() {
             </View>
 
             {/* COLUMNA 2: EXPERIENCIA, CAPACIDADES Y PROPUESTA DE VALOR */}
-            <View style={styles.billboardDetailsCol}>
+            <View style={[styles.billboardDetailsCol, isMobile && styles.billboardDetailsColMobile]}>
               <View style={styles.sectionPillTag}>
                 <Text style={styles.sectionPillTagText}>INGENIERÍA DE SOFTWARE · PYTHON · APIs</Text>
               </View>
 
-              <Text style={styles.billboardMainTitle}>
+              <Text style={[styles.billboardMainTitle, isMobile && styles.billboardMainTitleMobile]}>
                 Construyo backends sólidos para resolver problemas reales.
               </Text>
 
@@ -1336,7 +1340,7 @@ export default function App() {
         </View>
 
 
-        <View style={styles.skillsSectionContainer}>
+        <View style={[styles.skillsSectionContainer, isMobile && styles.sectionContainerMobile]}>
 
           {profile?.practices ? (
             <View style={{ marginBottom: 32 }}>
@@ -1379,7 +1383,7 @@ export default function App() {
           </View>
         </View>
         {/* SECCIÓN DESTACADA: ARQUITECTURA DE LA PLATAFORMA */}
-        <View style={styles.portfolioTechFullCard}>
+        <View style={[styles.portfolioTechFullCard, isMobile && styles.sectionContainerMobile]}>
           <View style={styles.portfolioTechHeader}>
             <View style={styles.techBadgePill}>
               <Text style={styles.techBadgePillText}>ARQUITECTURA</Text>
@@ -1392,16 +1396,16 @@ export default function App() {
             </Text>
           </View>
 
-          <View style={styles.portfolioTechGrid}>
-            <View style={styles.techSpecBox}>
+          <View style={[styles.portfolioTechGrid, isMobile && styles.mobileStack]}>
+            <View style={[styles.techSpecBox, isMobile && styles.mobileFullWidth]}>
               <Text style={styles.techSpecCategory}>Frontend Web</Text>
-              <Text style={styles.techSpecMain}>React Native · Expo Web</Text>
+              <Text style={styles.techSpecMain}>React Native · Github Pages</Text>
               <Text style={styles.techSpecDesc}>
                 Interfaz adaptable construida con React Native y publicada para navegadores mediante Expo.
               </Text>
             </View>
 
-            <View style={styles.techSpecBox}>
+            <View style={[styles.techSpecBox, isMobile && styles.mobileFullWidth]}>
               <Text style={styles.techSpecCategory}>Backend API REST</Text>
               <Text style={styles.techSpecMain}>Python & FastAPI</Text>
               <Text style={styles.techSpecDesc}>
@@ -1409,7 +1413,7 @@ export default function App() {
               </Text>
             </View>
 
-            <View style={styles.techSpecBox}>
+            <View style={[styles.techSpecBox, isMobile && styles.mobileFullWidth]}>
               <Text style={styles.techSpecCategory}>Persistencia Relacional</Text>
               <Text style={styles.techSpecMain}>SQLAlchemy · SQLite / PostgreSQL</Text>
               <Text style={styles.techSpecDesc}>
@@ -1520,7 +1524,7 @@ export default function App() {
               <Text style={styles.emptySubtitleText}>Prueba con otro filtro o consulta el Panel de Control.</Text>
             </View>
           ) : (
-            <View style={styles.projectsGrid}>
+            <View style={[styles.projectsGrid, isMobile && styles.projectsGridMobile]}>
               {filteredProjects.map((project) => (
                 <ProjectCard
                   key={project.id}
@@ -1533,7 +1537,7 @@ export default function App() {
         </View>
 
         {/* SECCIÓN IDEAS DE DESARROLLO (LABORATORIO EN FASE DE DISEÑO) */}
-        <View style={styles.ideasSectionContainer}>
+        <View style={[styles.ideasSectionContainer, isMobile && styles.sectionContainerMobile]}>
           <View style={styles.sectionTitleRow}>
             <View style={styles.labBadge}>
               <Text style={styles.labBadgeText}>LABORATORIO DE INNOVACIÓN</Text>
@@ -1588,11 +1592,11 @@ export default function App() {
                   {filteredIdeas.map((idea) => (
                     <TouchableOpacity
                       key={idea.id}
-                      style={styles.ideaFullWidthCard}
+                      style={[styles.ideaFullWidthCard, isMobile && styles.ideaFullWidthCardMobile]}
                       onPress={() => setSelectedItem(idea)}
                       activeOpacity={0.88}
                     >
-                      <View style={styles.ideaCardHeader}>
+                      <View style={[styles.ideaCardHeader, isMobile && styles.ideaCardHeaderMobile]}>
                         <View style={{ flex: 1, marginRight: 12 }}>
                           <Text style={styles.ideaTitle}>{idea.title}</Text>
                           <Text style={styles.ideaCategoryBadgeText}>
@@ -1625,7 +1629,7 @@ export default function App() {
                     </View>
                   ) : null}
 
-                  <View style={styles.ideaCardFooter}>
+                  <View style={[styles.ideaCardFooter, isMobile && styles.ideaCardFooterMobile]}>
                     {idea.live_url && idea.live_url.trim().length > 0 ? (
                       <TouchableOpacity
                         style={[styles.voteIdeaBtn, { backgroundColor: '#059669', borderColor: '#10b981' }]}
@@ -1697,8 +1701,8 @@ export default function App() {
       {selectedItem && (
         <Modal animationType="fade" transparent={true} visible={true} onRequestClose={() => setSelectedItem(null)}>
           <View style={styles.modalBackdrop}>
-            <View style={styles.modalBox}>
-              <ScrollView contentContainerStyle={{ padding: 24 }}>
+            <View style={[styles.modalBox, isMobile && styles.modalBoxMobile]}>
+              <ScrollView contentContainerStyle={{ padding: isMobile ? 16 : 24 }}>
                 <View style={styles.modalTopNav}>
                   <View style={styles.modalBadgeRow}>
                     <View style={styles.modalItemCategoryBadge}>
@@ -1834,7 +1838,7 @@ export default function App() {
       {showAdminModal && (
         <Modal animationType="slide" transparent={true} visible={true} onRequestClose={() => setShowAdminModal(false)}>
           <View style={styles.modalBackdrop}>
-            <View style={[styles.modalBox, { maxWidth: 900 }]}>
+            <View style={[styles.modalBox, { maxWidth: 900 }, isMobile && styles.modalBoxMobile]}>
               <View style={styles.adminModalHeader}>
                 <View style={styles.modalTopNav}>
                   <Text style={styles.adminModalHeading}>Panel de Control del Desarrollador</Text>
@@ -1845,7 +1849,7 @@ export default function App() {
               </View>
 
               {!token ? (
-                <View style={{ padding: 28 }}>
+                <View style={{ padding: isMobile ? 16 : 28 }}>
                   <Text style={{ color: '#94a3b8', marginBottom: 18, fontSize: 14 }}>
                     Ingresa tus credenciales administrativas para gestionar proyectos, ideas, perfil, foto de cartelera y mensajes.
                   </Text>
@@ -2599,6 +2603,9 @@ const styles = StyleSheet.create({
     gap: 16,
     justifyContent: 'space-between',
   },
+  mobileStack: {
+    flexDirection: 'column',
+  },
   techSpecBox: {
     flex: 1,
     minWidth: 260,
@@ -2607,6 +2614,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderLeftWidth: 3,
     borderLeftColor: '#38bdf8',
+  },
+  mobileFullWidth: {
+    width: '100%',
+    minWidth: 0,
+    flexBasis: '100%',
   },
   techSpecCategory: {
     color: '#38bdf8',
@@ -2690,10 +2702,18 @@ const styles = StyleSheet.create({
     borderBottomColor: '#1a2638',
     gap: 8,
   },
+  navbarMobile: {
+    alignItems: 'flex-start',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
   brandContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  brandContainerMobile: {
+    width: '100%',
   },
   brandBadge: {
     width: 42,
@@ -2738,6 +2758,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
+  navLinksMobile: {
+    width: '100%',
+  },
   socialNavBtn: {
     paddingHorizontal: 13,
     paddingVertical: 8,
@@ -2773,6 +2796,11 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
+  scrollContentMobile: {
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 48,
+  },
 
   // =========================================================================
   // ESTILOS CARTELERA / BILLBOARD HEADER
@@ -2788,12 +2816,22 @@ const styles = StyleSheet.create({
     width: '100%',
     overflow: 'hidden',
   },
+  billboardContainerMobile: {
+    marginTop: 4,
+    marginBottom: 28,
+    borderRadius: 18,
+    padding: 16,
+  },
   billboardGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 24,
     alignItems: 'flex-start',
     justifyContent: 'space-between',
+  },
+  billboardGridMobile: {
+    flexDirection: 'column',
+    gap: 18,
   },
 
   // COLUMNA DE LA FOTO Y BOTÓN CSV
@@ -2804,6 +2842,11 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     alignItems: 'center',
   },
+  billboardPosterColMobile: {
+    width: '100%',
+    minWidth: 0,
+    maxWidth: '100%',
+  },
   billboardPosterFrame: {
     width: '100%',
     height: 390,
@@ -2813,6 +2856,9 @@ const styles = StyleSheet.create({
     position: 'relative',
     borderWidth: 1,
     borderColor: '#2b4350',
+  },
+  billboardPosterFrameMobile: {
+    height: 330,
   },
   billboardPosterImage: {
     width: '100%',
@@ -2861,6 +2907,12 @@ const styles = StyleSheet.create({
     minWidth: 260,
     paddingTop: 8,
   },
+  billboardDetailsColMobile: {
+    width: '100%',
+    minWidth: 0,
+    flexBasis: '100%',
+    paddingTop: 0,
+  },
   sectionPillTag: {
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(45, 212, 191, 0.1)',
@@ -2884,6 +2936,11 @@ const styles = StyleSheet.create({
     lineHeight: 48,
     letterSpacing: -0.8,
     marginBottom: 16,
+  },
+  billboardMainTitleMobile: {
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.4,
   },
   heroRoleText: {
     color: '#7c91a8',
@@ -3126,6 +3183,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#1e293b',
   },
+  sectionContainerMobile: {
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 28,
+  },
   sectionTitleRow: {
     marginBottom: 18,
   },
@@ -3215,6 +3277,9 @@ const styles = StyleSheet.create({
     padding: 20,
     width: '100%',
   },
+  ideaFullWidthCardMobile: {
+    padding: 16,
+  },
   labBadge: {
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(56, 189, 248, 0.1)',
@@ -3254,6 +3319,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 10,
+  },
+  ideaCardHeaderMobile: {
+    alignItems: 'flex-start',
+    flexDirection: 'column',
+    gap: 10,
   },
   ideaTypeBadge: {
     backgroundColor: '#0284c7',
@@ -3316,6 +3386,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#1e293b',
     paddingTop: 12,
+  },
+  ideaCardFooterMobile: {
+    alignItems: 'stretch',
+    flexDirection: 'column',
+    gap: 8,
   },
   voteIdeaBtn: {
     backgroundColor: '#1e293b',
@@ -3637,6 +3712,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     paddingHorizontal: 0,
   },
+  projectsGridMobile: {
+    flexDirection: 'column',
+    gap: 12,
+  },
 
   projectCard: {
     width: '100%',
@@ -3757,6 +3836,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#334155',
     overflow: 'hidden',
+  },
+  modalBoxMobile: {
+    maxHeight: '94%',
+    borderRadius: 12,
   },
   modalTopNav: {
     flexDirection: 'row',

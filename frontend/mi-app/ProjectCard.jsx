@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { StyleSheet, Text, View, Image, Pressable, Animated, Linking } from 'react-native';
+import { StyleSheet, Text, View, Image, Pressable, Animated, Linking, useWindowDimensions } from 'react-native';
 
 const getDefaultApiUrl = () => {
   if (process.env.EXPO_PUBLIC_API_URL) {
@@ -47,6 +47,8 @@ const openSafeUrl = (url) => {
 };
 
 export default function ProjectCard({ project, onSelect }) {
+  const { width: viewportWidth } = useWindowDimensions();
+  const isMobile = viewportWidth < 720;
   const [imageError, setImageError] = useState(false);
   const scale = useRef(new Animated.Value(1)).current;
 
@@ -75,11 +77,11 @@ export default function ProjectCard({ project, onSelect }) {
       onHoverIn={handleHoverIn}
       onHoverOut={handleHoverOut}
       onPress={() => onSelect && onSelect(project)}
-      style={styles.pressableContainer}
+      style={[styles.pressableContainer, isMobile && styles.pressableContainerMobile]}
     >
-      <Animated.View style={[styles.projectCard, { transform: [{ scale }] }]}>
+      <Animated.View style={[styles.projectCard, isMobile && styles.projectCardMobile, { transform: [{ scale }] }]}>
         {/* IMAGEN DE PORTADA */}
-        <View style={styles.cardImageContainer}>
+        <View style={[styles.cardImageContainer, isMobile && styles.cardImageContainerMobile]}>
           <Image
             source={{ uri: displayImage }}
             style={styles.cardImage}
@@ -157,7 +159,7 @@ export default function ProjectCard({ project, onSelect }) {
 
         {/* PIE DE TARJETA CON BOTONES DE ACCIÓN */}
         <View style={styles.cardFooter}>
-          <View style={styles.actionButtonsContainer}>
+          <View style={[styles.actionButtonsContainer, isMobile && styles.actionButtonsContainerMobile]}>
             {/* BOTÓN REPOSITORIO GITHUB */}
             {hasRepoUrl && (
               <Pressable
@@ -208,6 +210,12 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     marginVertical: 10,
   },
+  pressableContainerMobile: {
+    width: '100%',
+    minWidth: 0,
+    maxWidth: '100%',
+    marginVertical: 0,
+  },
   projectCard: {
     width: '100%',
     backgroundColor: '#0e1724',
@@ -218,11 +226,17 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     justifyContent: 'space-between',
   },
+  projectCardMobile: {
+    borderRadius: 14,
+  },
   cardImageContainer: {
     height: 210,
     width: '100%',
     position: 'relative',
     backgroundColor: '#0f172a',
+  },
+  cardImageContainerMobile: {
+    height: 170,
   },
   cardImage: {
     width: '100%',
@@ -399,6 +413,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
     alignItems: 'center',
+  },
+  actionButtonsContainerMobile: {
+    width: '100%',
   },
   repoBtn: {
     backgroundColor: '#334155',
