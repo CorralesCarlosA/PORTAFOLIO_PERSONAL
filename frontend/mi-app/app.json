@@ -29,6 +29,9 @@
       "backgroundColor": "#070b14",
       "favicon": "./assets/favicon.png",
       "output": "single"
+    },
+    "experiments": {
+      "baseUrl": "/PORTAFOLIO_PERSONAL"
     }
   }
 }
