@@ -135,6 +135,12 @@ DEFAULT_OPERATION_TAGS = [
     "Cloud / DevOps",
 ]
 
+DEFAULT_CATEGORY_NAMES = [
+    "Páginas Web",
+    "Análisis de Datos",
+    "Aplicaciones Móviles",
+]
+
 
 def parse_tags(raw_tags: Optional[str]) -> list[str]:
     if not raw_tags:
@@ -445,6 +451,27 @@ def auto_migrate():
 
 
 auto_migrate()
+
+
+def ensure_default_categories() -> None:
+    db = SessionLocal()
+    try:
+        existing_names = {
+            name for (name,) in db.query(Category.name).filter(
+                Category.name.in_(DEFAULT_CATEGORY_NAMES)
+            ).all()
+        }
+        db.add_all(
+            Category(name=name)
+            for name in DEFAULT_CATEGORY_NAMES
+            if name not in existing_names
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+ensure_default_categories()
 
 app = FastAPI(title="Portfolio API")
 
@@ -986,6 +1013,13 @@ def create_project(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    category = db.query(Category).filter(Category.id == category_id).first()
+    if not category:
+        raise HTTPException(
+            status_code=400,
+            detail="La categoría seleccionada no existe. Actualiza las categorías e inténtalo de nuevo.",
+        )
+
     final_image_url = image_url.strip() if image_url else ""
     if image_file and image_file.filename:
         file_ext = os.path.splitext(image_file.filename)[1].lower() or ".png"
@@ -1020,7 +1054,14 @@ def create_project(
         tags=serialize_tags(tags),
     )
     db.add(project)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="No se pudo guardar el proyecto porque los datos no son válidos.",
+        ) from exc
     db.refresh(project)
     return serialize_project(project)
 
@@ -1046,6 +1087,13 @@ def update_project(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    category = db.query(Category).filter(Category.id == category_id).first()
+    if not category:
+        raise HTTPException(
+            status_code=400,
+            detail="La categoría seleccionada no existe. Actualiza las categorías e inténtalo de nuevo.",
+        )
+
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="Proyecto o idea no encontrada")
@@ -1083,7 +1131,14 @@ def update_project(
     elif architecture_image_url is not None:
         project.architecture_image_url = architecture_image_url.strip()
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="No se pudo actualizar el proyecto porque los datos no son válidos.",
+        ) from exc
     db.refresh(project)
     return serialize_project(project)
 

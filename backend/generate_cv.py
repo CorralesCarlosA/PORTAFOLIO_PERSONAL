@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -70,7 +71,9 @@ def create_docx(dest_paths):
     run_loc.font.color.rgb = gray_color
 
     run_links = contact_p.add_run(
-        "carlos1999corrales@gmail.com · +57 310 715 5767 · github.com/CorralesCarlosA · Portafolio: portafoliopersonal-six.vercel.app"
+        "carlos1999corrales@gmail.com · +57 310 715 5767 · "
+        "GitHub: https://github.com/CorralesCarlosA · "
+        "Portafolio: https://portafoliopersonal-six.vercel.app"
     )
     run_links.font.name = 'Calibri'
     run_links.font.size = Pt(9.5)
@@ -104,36 +107,31 @@ def create_docx(dest_paths):
         (
             "API REST de gestión de tareas",
             "Python, Django REST Framework, PostgreSQL, JWT, Swagger/OpenAPI",
-            "CRUD completo con autenticación JWT (access y refresh) y autorización por roles. Documentación automática con Swagger UI. Pruebas con Postman. Ejecución local.",
-            "[Enlace al repositorio]"
+            "CRUD con autenticación JWT (access y refresh) y autorización por roles. Documentación automática con Swagger UI. Pruebas con Postman. Ejecución local."
         ),
         (
             "Pipeline ETL para reportes en Excel",
             "Python, Pandas, OpenPyXL, PostgreSQL",
-            "Ingesta, limpieza y transformación automática de reportes masivos en Excel, con carga de métricas en PostgreSQL.",
-            "[Dato medible: volumen de filas o tiempo que reemplaza] · [Enlace]"
+            "Ingesta, limpieza y transformación automática de reportes en Excel, con carga de métricas en PostgreSQL."
         ),
         (
             "Chatbot de atención ciudadana",
             "Python, Django, API de Claude (Anthropic) y OpenAI",
-            "Interfaz web con historial de conversación y contexto en solicitudes stateless. Pruebas unitarias con unittest y pytest.",
-            "[Enlace]"
+            "Interfaz web con historial de conversación y contexto en solicitudes stateless. Pruebas unitarias con unittest y pytest."
         ),
         (
             "Análisis de datos de Google Play Store",
             "Python, Pandas",
-            "Análisis exploratorio de datos (EDA) y limpieza de catálogos en Google Play Store.",
-            "[Hallazgo principal con cifra] · [Enlace]"
+            "Análisis exploratorio de datos (EDA) y limpieza de catálogos en Google Play Store."
         ),
         (
             "SIRAI: Sistema de Información y Riesgo Agrícola por Inundación del Atrato",
             "Python, Machine Learning, IoT (LoRa), datos IDEAM y Copernicus ERA5",
-            "Monitoreo hidrológico y alerta temprana de inundaciones para comunidades agrícolas del río Atrato (Chocó). Combina sensores de bajo costo, datos abiertos y un modelo de propagación por subcuenca para generar recomendaciones de siembra.\nEstado: en desarrollo. Formulación de proyecto completa; en gestión con CODECHOCÓ.",
-            "[Enlace]"
+            "Monitoreo hidrológico y alerta temprana de inundaciones para comunidades agrícolas del río Atrato (Chocó). Combina sensores de bajo costo, datos abiertos y un modelo de propagación por subcuenca para generar recomendaciones de siembra.\nEstado: en desarrollo. Formulación de proyecto completa; en gestión con CODECHOCÓ."
         )
     ]
 
-    for title, stack, desc, links in projs:
+    for title, stack, desc in projs:
         p_p = doc.add_paragraph()
         p_p.paragraph_format.space_before = Pt(4)
         p_p.paragraph_format.space_after = Pt(1)
@@ -159,13 +157,6 @@ def create_docx(dest_paths):
         r_desc.font.name = 'Calibri'
         r_desc.font.size = Pt(9.5)
         r_desc.font.color.rgb = text_color
-
-        p_link = doc.add_paragraph()
-        p_link.paragraph_format.space_after = Pt(6)
-        r_link = p_link.add_run(links)
-        r_link.font.name = 'Calibri'
-        r_link.font.size = Pt(9)
-        r_link.font.color.rgb = accent_color
 
     # Habilidades Técnicas
     add_heading_with_bottom_border("HABILIDADES TÉCNICAS")
@@ -278,7 +269,9 @@ def create_pdf(dest_paths):
         story.append(Paragraph("Desarrollador Backend Python · APIs REST · Datos", s_title))
         story.append(Paragraph(
             "Quibdó, Chocó, Colombia · Disponible para trabajo remoto<br/>"
-            "carlos1999corrales@gmail.com · +57 310 715 5767 · github.com/CorralesCarlosA · Portafolio: portafoliopersonal-six.vercel.app",
+            "carlos1999corrales@gmail.com · +57 310 715 5767 · "
+            "GitHub: https://github.com/CorralesCarlosA · "
+            "Portafolio: https://portafoliopersonal-six.vercel.app",
             s_contact
         ))
 
@@ -302,39 +295,33 @@ def create_pdf(dest_paths):
             (
                 "API REST de gestión de tareas",
                 "Python, Django REST Framework, PostgreSQL, JWT, Swagger/OpenAPI",
-                "CRUD completo con autenticación JWT (access y refresh) y autorización por roles. Documentación automática con Swagger UI. Pruebas con Postman. Ejecución local.",
-                "[Enlace al repositorio]"
+                "CRUD con autenticación JWT (access y refresh) y autorización por roles. Documentación automática con Swagger UI. Pruebas con Postman. Ejecución local."
             ),
             (
                 "Pipeline ETL para reportes en Excel",
                 "Python, Pandas, OpenPyXL, PostgreSQL",
-                "Ingesta, limpieza y transformación automática de reportes masivos en Excel, con carga de métricas en PostgreSQL.",
-                "[Dato medible: volumen de filas o tiempo que reemplaza] · [Enlace]"
+                "Ingesta, limpieza y transformación automática de reportes en Excel, con carga de métricas en PostgreSQL."
             ),
             (
                 "Chatbot de atención ciudadana",
                 "Python, Django, API de Claude (Anthropic) y OpenAI",
-                "Interfaz web con historial de conversación y contexto en solicitudes stateless. Pruebas unitarias con unittest y pytest.",
-                "[Enlace]"
+                "Interfaz web con historial de conversación y contexto en solicitudes stateless. Pruebas unitarias con unittest y pytest."
             ),
             (
                 "Análisis de datos de Google Play Store",
                 "Python, Pandas",
-                "Análisis exploratorio y limpieza de datos sobre el catálogo de Google Play Store.",
-                "[Hallazgo principal con cifra] · [Enlace]"
+                "Análisis exploratorio y limpieza de datos sobre el catálogo de Google Play Store."
             ),
             (
                 "SIRAI: Sistema de Información y Riesgo Agrícola por Inundación del Atrato",
                 "Python, Machine Learning, IoT (LoRa), datos IDEAM y Copernicus ERA5",
-                "Monitoreo hidrológico y alerta temprana de inundaciones para comunidades agrícolas del río Atrato (Chocó). Combina sensores de bajo costo, datos abiertos y un modelo de propagación por subcuenca para generar recomendaciones de siembra.<br/>Estado: en desarrollo. Formulación de proyecto completa; en gestión con CODECHOCÓ.",
-                "[Enlace]"
+                "Monitoreo hidrológico y alerta temprana de inundaciones para comunidades agrícolas del río Atrato (Chocó). Combina sensores de bajo costo, datos abiertos y un modelo de propagación por subcuenca para generar recomendaciones de siembra.<br/>Estado: en desarrollo. Formulación de proyecto completa; en gestión con CODECHOCÓ."
             )
         ]
 
-        for title, stack, desc, links in projs:
+        for title, stack, desc in projs:
             story.append(Paragraph(f"<b>{title}</b> · <font color='#0284c7'><b>{stack}</b></font>", s_p_title))
             story.append(Paragraph(desc, s_body))
-            story.append(Paragraph(f"<font color='#0284c7'>{links}</font>", ParagraphStyle('PLink', fontName='Helvetica', fontSize=8.5, textColor=c_accent, spaceAfter=5)))
 
         # Habilidades
         story.append(Paragraph("HABILIDADES TÉCNICAS", s_section))
@@ -371,16 +358,13 @@ def create_pdf(dest_paths):
         print(f"PDF guardado en: {path}")
 
 if __name__ == '__main__':
-    artifact_dir = r"C:\Users\carlo\.gemini\antigravity\brain\db483c29-60a6-45cb-a114-28866a7c7eb0"
-    backend_dir = r"d:\DESARROLLO INGENIERO DE SOFTWARE\SOFTWARE\PORTAFOLIO_PERSONAL\backend\uploads"
+    backend_dir = Path(__file__).resolve().parent / "uploads"
 
     docx_paths = [
-        os.path.join(backend_dir, "CV_Carlos_Corrales.docx"),
-        os.path.join(artifact_dir, "CV_Carlos_Corrales.docx")
+        str(backend_dir / "CV_Carlos_Corrales.docx")
     ]
     pdf_paths = [
-        os.path.join(backend_dir, "CV_Carlos_Corrales.pdf"),
-        os.path.join(artifact_dir, "CV_Carlos_Corrales.pdf")
+        str(backend_dir / "CV_Carlos_Corrales.pdf")
     ]
 
     create_docx(docx_paths)

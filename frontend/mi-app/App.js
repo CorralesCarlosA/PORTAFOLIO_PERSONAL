@@ -343,6 +343,9 @@ export default function App() {
       if (data.length > 0) {
         setNewCatId(data[0].id);
         setNewIdeaCatId(data[0].id);
+      } else {
+        setNewCatId(0);
+        setNewIdeaCatId(0);
       }
     } catch (e) {
       console.error("Error al cargar categorías:", e);
@@ -737,6 +740,10 @@ export default function App() {
       alert("Completa el título y descripción del proyecto.");
       return;
     }
+    if (!newCatId) {
+      alert("No hay categorías disponibles. Actualiza la página e inténtalo nuevamente.");
+      return;
+    }
     try {
       const formData = new FormData();
       formData.append('title', newTitle.trim());
@@ -777,16 +784,22 @@ export default function App() {
         fetchTags();
         showToast("Proyecto registrado exitosamente con todos sus enlaces y recursos");
       } else {
-        alert("Error al guardar el proyecto en el servidor.");
+        const errorData = await res.json().catch(() => ({}));
+        alert(errorData.detail || "Error al guardar el proyecto en el servidor.");
       }
     } catch (e) {
-      alert("Error al crear proyecto.");
+      console.error("Error al crear proyecto:", e);
+      alert("No se pudo conectar con el servidor. Verifica tu conexión e inténtalo nuevamente.");
     }
   };
 
   const handleCreateIdea = async () => {
     if (!newIdeaTitle.trim() || !newIdeaDesc.trim()) {
       alert("Por favor completa al menos el título y la descripción de la idea.");
+      return;
+    }
+    if (!newIdeaCatId) {
+      alert("No hay categorías disponibles. Actualiza la página e inténtalo nuevamente.");
       return;
     }
     try {
@@ -829,7 +842,7 @@ export default function App() {
         await fetchTags();
         showToast("💡 Nueva idea registrada correctamente en el Laboratorio");
       } else {
-        const errorData = await res.json();
+        const errorData = await res.json().catch(() => ({}));
         alert(`Error del servidor: ${errorData.detail || 'No se pudo guardar la idea'}`);
       }
     } catch (e) {
@@ -861,6 +874,10 @@ export default function App() {
   // Admin: Guardar Edición de Proyecto o Idea
   const handleSaveEdit = async () => {
     if (!editingItem) return;
+    if (!editItemCatId) {
+      alert("Selecciona una categoría antes de guardar.");
+      return;
+    }
     try {
       const formData = new FormData();
       formData.append('title', editItemTitle.trim());
@@ -901,10 +918,12 @@ export default function App() {
         fetchTags();
         showToast("Elemento actualizado correctamente en la base de datos");
       } else {
-        alert("Error al guardar cambios en el servidor.");
+        const errorData = await res.json().catch(() => ({}));
+        alert(errorData.detail || "Error al guardar cambios en el servidor.");
       }
     } catch (e) {
-      alert("Error al actualizar.");
+      console.error("Error al actualizar proyecto:", e);
+      alert("No se pudo conectar con el servidor. Verifica tu conexión e inténtalo nuevamente.");
     }
   };
 
@@ -1399,7 +1418,7 @@ export default function App() {
           <View style={[styles.portfolioTechGrid, isMobile && styles.mobileStack]}>
             <View style={[styles.techSpecBox, isMobile && styles.mobileFullWidth]}>
               <Text style={styles.techSpecCategory}>Frontend Web</Text>
-              <Text style={styles.techSpecMain}>React Native · Github Pages</Text>
+              <Text style={styles.techSpecMain}>React Native · Expo Web</Text>
               <Text style={styles.techSpecDesc}>
                 Interfaz adaptable construida con React Native y publicada para navegadores mediante Expo.
               </Text>

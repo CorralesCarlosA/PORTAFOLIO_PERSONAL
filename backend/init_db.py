@@ -1,27 +1,11 @@
-from main import SessionLocal, engine, Base, Profile, Category, Project, Media, Technology, User
+from main import SessionLocal, engine, Base, Profile, Category, Project, Media, Technology
 from sqlalchemy import text
-import bcrypt
-
-def hash_password(password: str) -> str:
-    pwd_bytes = password.encode('utf-8')
-    salt = bcrypt.gensalt()
-    hashed = bcrypt.hashpw(pwd_bytes, salt)
-    return hashed.decode('utf-8')
 
 def setup_database():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
 
-    # 1. Crear Administrador por defecto
-    admin_user = "Berbeny"
-    admin_pass = hash_password("Solo12!!")
-    
-    db.execute(
-        text("INSERT OR IGNORE INTO users (username, hashed_password) VALUES (:user, :pass)"),
-        {"user": admin_user, "pass": admin_pass}
-    )
-
-    # 2. Inicializar Perfil de Desarrollador
+    # 1. Inicializar Perfil de Desarrollador
     existing_profile = db.query(Profile).first()
     if not existing_profile:
         profile = Profile(
@@ -41,7 +25,7 @@ def setup_database():
         )
         db.add(profile)
 
-    # 3. Categorías iniciales
+    # 2. Categorías iniciales
     cat_names = ['Páginas Web', 'Análisis de Datos', 'Aplicaciones Móviles']
     for cat_name in cat_names:
         db.execute(
@@ -50,7 +34,7 @@ def setup_database():
         )
     db.commit()
 
-    # 4. Proyectos Semilla (Seed) si la tabla está vacía
+    # 3. Proyectos Semilla (Seed) si la tabla está vacía
     if db.query(Project).count() == 0:
         cat_web = db.query(Category).filter(Category.name == 'Páginas Web').first()
         cat_analytics = db.query(Category).filter(Category.name == 'Análisis de Datos').first()
@@ -100,7 +84,7 @@ def setup_database():
 
     db.commit()
     db.close()
-    print("Base de datos configurada e inicializada exitosamente.")
+    print("Base de datos inicializada. Crea el administrador con create_admin.py.")
 
 if __name__ == "__main__":
     setup_database()

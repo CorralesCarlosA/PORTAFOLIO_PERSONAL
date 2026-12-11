@@ -1,5 +1,4 @@
 import sqlite3
-import bcrypt
 
 
 def run_migration():
@@ -27,26 +26,12 @@ def run_migration():
         c.execute("ALTER TABLE projects ADD COLUMN is_idea BOOLEAN DEFAULT 0")
     if "image_url" not in p_cols:
         c.execute("ALTER TABLE projects ADD COLUMN image_url TEXT DEFAULT ''")
+    if "tags" not in p_cols:
+        c.execute("ALTER TABLE projects ADD COLUMN tags TEXT DEFAULT ''")
+    if "contribution" not in p_cols:
+        c.execute("ALTER TABLE projects ADD COLUMN contribution TEXT DEFAULT ''")
 
-    # 3. Registrar o actualizar usuario Berbeny
-    pwd_bytes = "Solo12!!".encode("utf-8")
-    salt = bcrypt.gensalt()
-    hashed = bcrypt.hashpw(pwd_bytes, salt).decode("utf-8")
-
-    c.execute("SELECT id FROM users WHERE username = ?", ("Berbeny",))
-    existing_user = c.fetchone()
-    if existing_user:
-        c.execute(
-            "UPDATE users SET hashed_password = ? WHERE username = ?",
-            (hashed, "Berbeny"),
-        )
-    else:
-        c.execute(
-            "INSERT INTO users (username, hashed_password) VALUES (?, ?)",
-            ("Berbeny", hashed),
-        )
-
-    # 4. Actualizar perfil existente con datos reales de Carlos y foto real
+    # 3. Actualizar perfil existente con datos reales de Carlos y foto real
     c.execute(
         """
         UPDATE profile SET
@@ -80,7 +65,7 @@ def run_migration():
         ),
     )
 
-    # 5. Si no hay una idea de ejemplo en projects con is_idea = 1, crear una idea semilla
+    # 4. Si no hay una idea de ejemplo en projects con is_idea = 1, crear una idea semilla
     c.execute("SELECT id FROM projects WHERE is_idea = 1")
     idea_exists = c.fetchone()
     if not idea_exists:
